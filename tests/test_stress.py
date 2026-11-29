@@ -13,6 +13,7 @@ from fish_studio.stress import (
     _is_name,
     _letter_core,
     _load_lexicon,
+    _load_variants,
     _match_case,
     _preferred_homonym_accent,
     _stress_dictionary,
@@ -25,6 +26,7 @@ from fish_studio.stress import (
 )
 
 _LEXICON = Path(__file__).resolve().parents[1] / "configs" / "stress_lexicon.txt"
+_VARIANTS = Path(__file__).resolve().parents[1] / "configs" / "stress_variants.txt"
 
 pytest.importorskip("ukrainian_word_stress")
 
@@ -527,7 +529,9 @@ def test_context_marks_batkiv_adjective_on_the_stem() -> None:
 
 
 def test_context_marks_zviazka_bundle_on_the_stem() -> None:
-    bundle = apply_stress_marks("Розв'яжи зв'язку ключів. Дві зв'язки гранат.", disambiguation="dictionary")
+    bundle = apply_stress_marks(
+        "Розв'яжи зв'язку ключів. Дві зв'язки гранат.", disambiguation="dictionary"
+    )
     assert f"зв'я{COMBINING_ACUTE}зку" in bundle
     assert f"зв'я{COMBINING_ACUTE}зки" in bundle
     radio = apply_stress_marks("Немає зв'язку з базою.", disambiguation="dictionary")
@@ -783,3 +787,54 @@ def test_lexicon_pins_nuka_cola_and_two_undecided_words() -> None:
     assert f"Я{COMBINING_ACUTE}дер-Ко{COMBINING_ACUTE}лу" in marked
     assert f"Я{COMBINING_ACUTE}дер-Ко{COMBINING_ACUTE}ли" in marked
     assert f"Я{COMBINING_ACUTE}дер-Ко{COMBINING_ACUTE}лою" in marked
+
+
+def test_word_with_two_dictionary_accents_gets_one_mark() -> None:
+    variants = _load_variants(str(_VARIANTS))
+
+    # The dictionary lists both ма́буть and мабу́ть; the library wrote ма́бу́ть.
+    assert apply_stress_marks("Мабуть, так.", variants=variants) == "Мабу́ть, так."
+    assert apply_stress_marks("Він завжди тут.", variants=variants) == "Він за́вжди тут."
+    assert apply_stress_marks("п'ять років", variants=variants) == "п'ять рокі́в"
+    # A beginning covers the forms of the word.
+    assert apply_stress_marks("корисна порада", variants=variants) == "кори́сна пора́да"
+    # Each half of a hyphenated word keeps one mark.
+    assert apply_stress_marks("по-простому", variants=variants) == "по-просто́му"
+    # Without the table the dictionary's first accent stays, still one mark.
+    assert apply_stress_marks("Мабуть, так.").count(COMBINING_ACUTE) == 1
+
+
+def test_variants_entry_is_used_only_when_the_dictionary_offers_it(tmp_path: Path) -> None:
+    table = tmp_path / "variants.txt"
+    table.write_text("# comment\nмабуть\nмабу́ть\nма́бу́ть\nліхтари́к\nкори́сн*\n", encoding="utf-8")
+    variants = _load_variants(str(table))
+
+    # Lines without exactly one mark are skipped.
+    assert variants.forms == {"мабуть": 4, "ліхтарик": 7}
+    assert variants.beginnings == (("корисн", 4),)
+    # «ліхтарик» has one accent in the dictionary: the table cannot move it.
+    assert apply_stress_marks("ліхтарик", variants=variants) == "ліхта́рик"
+    assert _load_variants(str(tmp_path / "missing.txt")).forms == {}
+
+
+def test_variants_file_has_one_mark_per_entry_and_no_repeats() -> None:
+    seen: set[str] = set()
+    for raw in _VARIANTS.read_text(encoding="utf-8").splitlines():
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        assert line.count(COMBINING_ACUTE) == 1, line
+        assert line not in seen, line
+        seen.add(line)
+    assert len(seen) > 100
+
+
+def test_stressify_reads_the_variants_table_from_the_config() -> None:
+    config = StressConfig(
+        enabled=True,
+        lexicon_path=str(_LEXICON),
+        variants_path=str(_VARIANTS),
+        disambiguation="dictionary",
+    )
+    assert stressify("Мабуть, так.", config) == "Мабу́ть, так."
+    assert StressConfig().variants_path == "configs/stress_variants.txt"

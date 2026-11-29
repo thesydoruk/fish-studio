@@ -180,6 +180,9 @@ class StressConfig:
     # Unambiguous overrides only. Relative to the .env directory unless absolute.
     # Empty disables the file (dictionary / Stanza still run).
     lexicon_path: str = "configs/stress_lexicon.txt"
+    # Which accent to keep where the dictionary allows two (ма́бу́ть). Same rules
+    # for the path; empty or missing keeps the dictionary's first accent.
+    variants_path: str = "configs/stress_variants.txt"
     # Keep Stanza on CPU so dataset prep / the API do not steal the TTS GPU.
     prefer_cpu: bool = True
     # When a clip WAV is available, mark remaining OOV / skipped words from the
@@ -516,6 +519,10 @@ def load_config(path: str | Path | None = None) -> ProjectConfig:
         if not lexicon.is_absolute():
             # Resolve once so training export and synthesis share the same file.
             stress = replace(stress, lexicon_path=str((anchor / lexicon).resolve()))
+    if stress.variants_path.strip():
+        variants = Path(stress.variants_path)
+        if not variants.is_absolute():
+            stress = replace(stress, variants_path=str((anchor / variants).resolve()))
 
     return ProjectConfig(
         sources=_sources_from_env(),

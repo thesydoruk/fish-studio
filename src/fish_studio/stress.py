@@ -15,6 +15,8 @@ from __future__ import annotations
 
 import logging
 import re
+from contextvars import ContextVar
+from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -278,6 +280,84 @@ def _match_case(template: str, stressed: str) -> str:
     return stressed
 
 
+@dataclass(frozen=True, slots=True)
+class StressVariants:
+    """Which accent to keep where the dictionary allows two (``configs/stress_variants.txt``)."""
+
+    forms: dict[str, int]
+    """Whole word form → where its mark goes (the library's insert-after index)."""
+
+    beginnings: tuple[tuple[str, int], ...] = ()
+    """Beginnings of words, the longest first: «кори́сн*» covers «корисний», «корисна»."""
+
+    def accents(self, word: str) -> list[int]:
+        """Preferred places of the mark, the most specific entry first."""
+        key = _casefold_key(word)
+        found = [self.forms[key]] if key in self.forms else []
+        found.extend(
+            position for beginning, position in self.beginnings if key.startswith(beginning)
+        )
+        return found
+
+
+_NO_VARIANTS = StressVariants({})
+
+
+@lru_cache(maxsize=8)
+def _load_variants(path: str) -> StressVariants:
+    """Read the table of preferred accents; a missing file is an empty table."""
+    file_path = Path(path)
+    if not file_path.is_file():
+        return _NO_VARIANTS
+    forms: dict[str, int] = {}
+    beginnings: dict[str, int] = {}
+    for line_no, raw in enumerate(file_path.read_text(encoding="utf-8").splitlines(), start=1):
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        entry = line.rstrip("*")
+        if entry.count(COMBINING_ACUTE) != 1:
+            _LOGGER.warning(
+                "stress variants %s:%d: exactly one U+0301 expected, skipped: %s",
+                file_path,
+                line_no,
+                line,
+            )
+            continue
+        target = beginnings if line.endswith("*") else forms
+        target[_casefold_key(entry)] = entry.index(COMBINING_ACUTE)
+    ordered = tuple(sorted(beginnings.items(), key=lambda item: -len(item[0])))
+    return StressVariants(forms, ordered)
+
+
+# Per call and per thread: the server marks several requests at once.
+_VARIANTS: ContextVar[StressVariants] = ContextVar("stress_variants", default=_NO_VARIANTS)
+
+
+def _one_accent(word: str, accents: list[int]) -> list[int]:
+    """One mark for a word the dictionary stresses two ways: ма́бу́ть → мабу́ть.
+
+    The dictionary lists both accents of a word with a free variant and the
+    library writes both, which the model reads as two stresses. The variants
+    table says which one to keep; without an entry the dictionary's first stays.
+    A hyphenated word keeps a mark on each half, one per half (по-про́сто́му →
+    по-просто́му).
+    """
+    if len(accents) < 2:
+        return accents
+    kept: list[int] = []
+    start = 0
+    for part in word.split("-"):
+        end = start + len(part)
+        inside = [accent for accent in accents if start < accent <= end]
+        if len(inside) > 1:
+            preferred = (start + position for position in _VARIANTS.get().accents(part))
+            inside = [next((accent for accent in preferred if accent in inside), inside[0])]
+        kept.extend(inside)
+        start = end + 1
+    return kept
+
+
 @lru_cache(maxsize=8)
 def _load_lexicon(path: str) -> dict[str, str]:
     """Map casefolded unstressed form → stressed form (with combining acute)."""
@@ -452,7 +532,9 @@ def _stressifier(on_ambiguity: str, disambiguation: str, prefer_cpu: bool):
             if preferred is not None and 0 < preferred <= len(word):
                 accents = [preferred]
             else:
-                accents = _accent_positions_from_values(values, parse, self.on_ambiguity)
+                accents = _one_accent(
+                    word, _accent_positions_from_values(values, parse, self.on_ambiguity)
+                )
             if accents:
                 at = start + lead
                 result.replace(at, at + len(word), self._apply_accent_positions(word, accents))
@@ -679,6 +761,7 @@ def apply_stress_marks(
     on_ambiguity: str = "skip",
     disambiguation: str = "dictionary",
     lexicon: dict[str, str] | None = None,
+    variants: StressVariants | None = None,
     prefer_cpu: bool = True,
     force: bool = False,
 ) -> str:
@@ -687,7 +770,9 @@ def apply_stress_marks(
     Text is normalised (apostrophes) first. Unless ``force`` is set, already-marked
     text is left untouched apart from lexicon overrides, so repeated dataset passes
     stay idempotent. ``lexicon`` is the unambiguous override file
-    (``configs/stress_lexicon.txt``). ``disambiguation`` defaults to dictionary
+    (``configs/stress_lexicon.txt``); ``variants`` picks the accent of a word the
+    dictionary stresses two ways (``configs/stress_variants.txt``), which
+    otherwise keeps the first one. ``disambiguation`` defaults to dictionary
     lookup rather than the library's ``auto``: ``auto`` silently switches to
     Stanza when that package happens to be installed, which would make training
     and synthesis mark the same sentence differently.
@@ -702,7 +787,11 @@ def apply_stress_marks(
     elif has_stress_marks(text):
         return _reaccent_context_homonyms(apply_lexicon(text, lexicon))
 
-    marked = _stressifier(on_ambiguity, disambiguation, prefer_cpu)(text)
+    chosen = _VARIANTS.set(variants or _NO_VARIANTS)
+    try:
+        marked = _stressifier(on_ambiguity, disambiguation, prefer_cpu)(text)
+    finally:
+        _VARIANTS.reset(chosen)
     return _reaccent_context_homonyms(apply_lexicon(marked, lexicon))
 
 
@@ -727,12 +816,15 @@ def stressify(
     lexicon_path = (config.lexicon_path or "").strip()
     if lexicon_path:
         lexicon = _load_lexicon(str(Path(lexicon_path).resolve()))
+    variants_path = (config.variants_path or "").strip()
+    variants = _load_variants(str(Path(variants_path).resolve())) if variants_path else None
 
     marked = apply_stress_marks(
         text,
         on_ambiguity=config.on_ambiguity,
         disambiguation=config.disambiguation,
         lexicon=lexicon,
+        variants=variants,
         prefer_cpu=config.prefer_cpu,
         force=force,
     )
