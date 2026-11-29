@@ -394,6 +394,17 @@ in-place backfill step:
 `STRESS_DISAMBIGUATION=stanza` resolves them from context (~500 MB Stanza
 models, forced onto CPU via `STRESS_PREFER_CPU` so the TTS GPU stays free).
 
+Measure a change to marking or number expansion on real lines before serving
+it. `scripts/audit_text_prep.py` runs the server's own preparation over a JSONL
+of request texts; `scripts/diff_text_prep.py` compares two such runs and lists
+every word that came out differently, grouped by the kind of change:
+
+```bash
+python scripts/audit_text_prep.py lines.jsonl before.jsonl.gz   # on the old code
+python scripts/audit_text_prep.py lines.jsonl after.jsonl.gz    # on the new code
+python scripts/diff_text_prep.py before.jsonl.gz after.jsonl.gz --out report/
+```
+
 ### Monitoring a run
 
 ```bash
@@ -422,6 +433,7 @@ src/fish_studio/
   server/           # FastAPI HTTP server + vLLM proxy; uk_eval.py scores a served model
 scripts/            # ./run.sh entry points plus the uk-eval helpers (probe set,
                     # held-out voices, per-token vowel and clone diagnostics)
+                    # and the text-preparation audit (audit_text_prep, diff_text_prep)
 ```
 
 ## Tests
