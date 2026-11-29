@@ -763,6 +763,25 @@ def test_roman_numeral_after_a_name_is_a_number() -> None:
     assert expand_uk_numbers("на орбіті Тау Кита V.") == "на орбіті Тау Кита п'ять."
 
 
+def test_roman_numeral_after_a_regnal_name_is_an_ordinal_in_its_case() -> None:
+    assert (
+        expand_uk_numbers("Король Філіпп III, Марнотратник") == "Король Філіпп третій, Марнотратник"
+    )
+    assert expand_uk_numbers("статую Філіппа III править") == "статую Філіппа третього править"
+    assert expand_uk_numbers("віч-на-віч із Філіппом III.") == "віч-на-віч із Філіппом третім."
+    assert expand_uk_numbers("завдяки Філіппу II") == "завдяки Філіппу другому"
+    assert expand_uk_numbers("стратеги: Радовід V Суворий та Емгир") == (
+        "стратеги: Радовід п'ятий Суворий та Емгир"
+    )
+    assert expand_uk_numbers("корабель його величності Радовіда V, короля Реданії.") == (
+        "корабель його величності Радовіда п'ятого, короля Реданії."
+    )
+    # A model with a man's name is still a number.
+    assert expand_uk_numbers("називають його «Марк II» чи якось так.") == (
+        "називають його «Марк два» чи якось так."
+    )
+
+
 def test_roman_century_is_an_ordinal() -> None:
     assert expand_uk_numbers("середина XXI століття?") == "середина двадцять першого століття?"
     assert expand_uk_numbers("як було заведено в V столітті.") == (

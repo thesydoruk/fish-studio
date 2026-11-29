@@ -72,6 +72,28 @@ def _spell_out_digit_strings(text: str) -> str:
 # Roman numerals written with I, V and X. Two letters and more are a number wherever they
 # stand. One letter is a number before «століття», and I or V also after a name
 # («Радовід V», «Кассіопея I»); X alone is the letter.
+#
+# After a name the numeral is a cardinal: «Порріма II» is a planet, «Марк IV» a model. A
+# person is «Філіпп Третій», and nothing in the line tells the two apart (Stanza tags a
+# planet as a given name too), so the people are listed here. Add a name in the nominative;
+# it has to be masculine and end in a hard consonant, the forms below are built for that.
+_REGNAL_NAMES = ("Філіпп", "Гійом", "Радовід", "Геревард", "Гаутен")
+# Ending of the name → case of the ordinal. The dative and the locative share «третьому»,
+# the accusative of a person is the genitive, the vocative keeps the nominative.
+_REGNAL_ENDINGS = {
+    "": "nom",
+    "е": "nom",
+    "а": "gen",
+    "у": "loc",
+    "ові": "loc",
+    "і": "loc",
+    "ом": "instr",
+}
+_REGNAL_FORMS: dict[str, str] = {
+    name.casefold() + ending: case
+    for name in _REGNAL_NAMES
+    for ending, case in _REGNAL_ENDINGS.items()
+}
 _ROMAN_RE = re.compile(
     r"(?<![\w.'’‑-])(?P<roman>(?=[IVX])X{0,3}(?:IX|IV|V?I{0,3}))(?![\w'’])(?!\.\w)"
     r"(?P<suffix>[-‑][A-Za-z](?![\w'’‑-]))?"
@@ -100,6 +122,9 @@ def _roman_words(match: re.Match[str]) -> str:
         return f"{cardinal(value)} {letter_name(match.group('suffix')[1])}"
     if joined:
         return match.group(0)
+    regnal = _REGNAL_FORMS.get(_word_before(match).casefold())
+    if regnal is not None:
+        return ordinal(value, gender="masc", case=regnal)  # «Філіппа III» → «Філіппа третього»
     return cardinal(value)
 
 
