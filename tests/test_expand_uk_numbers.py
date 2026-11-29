@@ -594,3 +594,59 @@ def test_degree_sign_with_a_scale() -> None:
         "температура впала до мінус двадцяти градусів Цельсія."
     )
     assert expand_uk_numbers("зараз 5°") == "зараз п'ять градусів"
+
+
+def test_signs_between_numbers_are_spoken() -> None:
+    assert expand_uk_numbers("Скільки буде 1 + 2?") == "Скільки буде один плюс два?"
+    assert expand_uk_numbers("Отже, 60 + 40 + 30 = 130 реалів.") == (
+        "Отже, шістдесят плюс сорок плюс тридцять дорівнює сто тридцять реалів."
+    )
+    assert expand_uk_numbers("51 - 8 = 43") == "п'ятдесят один мінус вісім дорівнює сорок три"
+    assert expand_uk_numbers("АЛКОГОЛЬ дає +1 до навичок") == "АЛКОГОЛЬ дає плюс один до навичок"
+    assert expand_uk_numbers("по кубику 8 x 8 см.") == "по кубику вісім на вісім сантиметрів."
+    assert (
+        expand_uk_numbers("знайдено 3^20 пунктів.") == "знайдено три в двадцятому степені пунктів."
+    )
+    # A plus inside a name is not a sign.
+    assert "KR+" in expand_uk_numbers("Квалсунд KR+2")
+    # A dash between numbers without «=» stays a range.
+    assert expand_uk_numbers("10-15") == "десять — п'ятнадцять"
+
+
+def test_thousands_written_with_a_dot_and_lists_written_with_commas() -> None:
+    assert expand_uk_numbers("під'єднано десь 20.000 свіжих напоїв.") == (
+        "під'єднано десь двадцять тисяч свіжих напоїв."
+    )
+    assert expand_uk_numbers("ЯДРА 4,8,16,32 І 128 ПОШКОДЖЕНО.") == (
+        "ЯДРА чотири, вісім, шістнадцять, тридцять два І сто двадцять вісім ПОШКОДЖЕНО."
+    )
+    # A version keeps its reading.
+    assert expand_uk_numbers("людина моделі 1.0") == "людина моделі один нуль"
+
+
+def test_decimal_before_an_ellipsis_is_not_a_countdown() -> None:
+    assert expand_uk_numbers("125,11... Верховне командування.") == (
+        "сто двадцять п'ять цілих одинадцять сотих... Верховне командування."
+    )
+    assert expand_uk_numbers("10... 9... 8...") == "десять... дев'ять... вісім..."
+
+
+def test_number_that_starts_with_a_dot() -> None:
+    assert expand_uk_numbers("під патрон .45 ACP") == "під патрон сорок п'ять ACP"
+    assert (
+        expand_uk_numbers("із ковзним затвором під .308.")
+        == "із ковзним затвором під триста вісім."
+    )
+    assert (
+        expand_uk_numbers("пару коробок набоїв .556.")
+        == "пару коробок набоїв п'ять п'ятдесят шість."
+    )
+    assert expand_uk_numbers("сягає приблизно .96, закони") == (
+        "сягає приблизно нуль цілих дев'яносто шість сотих, закони"
+    )
+
+
+def test_numbered_issue_and_a_number_already_called_a_number() -> None:
+    assert expand_uk_numbers("випуск №12... Та забудь.") == "випуск номер дванадцять... Та забудь."
+    assert expand_uk_numbers("На табличці номер #10.") == "На табличці номер десять."
+    assert expand_uk_numbers("Реактор №3 несправний.") == "Реактор номер три несправний."

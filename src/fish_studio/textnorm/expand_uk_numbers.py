@@ -34,6 +34,28 @@ def should_expand_numbers(language: str | None) -> bool:
 
 
 _THOUSANDS_SPACE_RE = re.compile(r"(?<=\d)\s+(?=\d{3}\b)")
+# «20.000 напоїв»: three digits after the dot and a noun after them is a count.
+_THOUSANDS_DOT_RE = re.compile(r"(?<![\w.,])([1-9]\d{0,2})\.(\d{3})(?=\s+[а-яіїєґ])")
+# «4,8,16,32» lists numbers; a decimal has one comma.
+_COMMA_LIST_RE = re.compile(r"(?<![\d.,])\d+(?:,\d+){2,}(?![\d,])")
+# Signs between numbers, and a plus in front of one. «KR+2» is a name: no letter before.
+_SIGNS: tuple[tuple[re.Pattern[str], str], ...] = (
+    (re.compile(r"(?<=\d)\s+[-−–]\s+(?=\d+\s*=)"), " мінус "),
+    (re.compile(r"(?<=\d)\s*\+\s*(?=\d)"), " плюс "),
+    (re.compile(r"(?<![\w.,+])\+(?=\d)"), "плюс "),
+    (re.compile(r"(?<=\d)\s*=\s*(?=\d)"), " дорівнює "),
+    (re.compile(r"(?<=\d)\s+[xх×]\s+(?=\d)"), " на "),
+)
+
+
+def _spell_out_signs(text: str) -> str:
+    text = _THOUSANDS_DOT_RE.sub(r"\1\2", text)
+    text = _COMMA_LIST_RE.sub(lambda found: found.group(0).replace(",", ", "), text)
+    for pattern, word in _SIGNS:
+        text = pattern.sub(word, text)
+    return text
+
+
 NounGenders = Callable[[str], Mapping[int, str]]
 """Text → {start offset of a noun: "fem" | "neut"}; masculine nouns need no entry."""
 
@@ -68,6 +90,7 @@ def expand_uk_numbers(text: str, *, noun_genders: NounGenders | None = None) -> 
 
     # "3 928 метрів" → "3928 метрів" so distance/bare rules can match.
     text = _THOUSANDS_SPACE_RE.sub("", text)
+    text = _spell_out_signs(text)
 
     hits = classify_number_spans(text)
     if not hits:
@@ -695,6 +718,25 @@ def _expand_metric_unit(match: re.Match[str]) -> str:
     return f"{spoken} на годину" if unit == "км/год" else spoken
 
 
+def _expand_power(match: re.Match[str]) -> str:
+    exponent = ordinal(int(match.group("num")), gender="masc", case="loc")
+    return f"{cardinal(int(match.group('base')))} в {exponent} степені"
+
+
+# Calibres written in fractions of an inch; 5.56 and 7.62 lose their dot in the middle too.
+_CALIBRES = frozenset({22, 32, 38, 44, 45, 50, 223, 300, 303, 308, 338, 357, 380, 410, 454, 500})
+_SPLIT_CALIBRES = frozenset({"556", "762", "545", "338"})
+
+
+def _expand_leading_dot(match: re.Match[str]) -> str:
+    digits = match.group("num")
+    if digits in ("556", "762", "545"):
+        return version_words(int(digits[0]), digits[1:])
+    if int(digits) in _CALIBRES and not digits.startswith("0"):
+        return cardinal(int(digits))
+    return decimal_words(0, digits)
+
+
 def _expand_temperature(match: re.Match[str]) -> str:
     span = match.group(0)
     case = _cardinal_case(match)
@@ -730,6 +772,9 @@ def _expand_countdown(match: re.Match[str]) -> str:
 
 def _expand_hash(match: re.Match[str]) -> str:
     n = int(match.group("num"))
+    # «номер #10»: the word is already there.
+    if _word_before(match).casefold().startswith("номер"):
+        return cardinal(n)
     return f"номер {cardinal(n)}"
 
 
@@ -869,6 +914,8 @@ _HANDLERS: dict[str, Callable[[re.Match[str]], str]] = {
     "vault_id": _expand_vault,
     "duration_unit": _expand_with_unit,
     "metric_unit": _expand_metric_unit,
+    "power": _expand_power,
+    "leading_dot": _expand_leading_dot,
     "distance_unit": _expand_with_unit,
     "temperature": _expand_temperature,
     "deal_split": _expand_deal,

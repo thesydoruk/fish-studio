@@ -344,6 +344,26 @@ _RULES: tuple[NumberRule, ...] = (
         ),
     ),
     NumberRule(
+        id="power",
+        description="A power written with a caret: 3^20.",
+        pattern=re.compile(r"(?<![\d.,])(?P<base>\d{1,4})\^(?P<num>\d{1,3})(?!\d)"),
+        expand="Base, then the exponent as an ordinal (3^20 → три в двадцятому степені).",
+        corpus_hits=1,
+        examples=("знайдено 3^20 пунктів.",),
+    ),
+    NumberRule(
+        id="leading_dot",
+        description="A number that starts with a dot: a calibre (.45, .308) or a fraction (.96).",
+        pattern=re.compile(r"(?<![\w.])\.(?P<num>\d{2,6})(?![\d\w])"),
+        expand="A calibre is read as a number without the dot (.308 → триста вісім); "
+        "anything else as a fraction of one (.96 → нуль цілих дев'яносто шість сотих).",
+        corpus_hits=9,
+        examples=(
+            "пістолет-кулемет під патрон .45 ACP",
+            "сягає приблизно .96, закони фізики",
+        ),
+    ),
+    NumberRule(
         id="distance_unit",
         description="Distance with metric unit.",
         pattern=re.compile(
@@ -401,7 +421,8 @@ _RULES: tuple[NumberRule, ...] = (
     NumberRule(
         id="countdown",
         description="Dramatic countdown '10... 9... 8...'.",
-        pattern=re.compile(r"\b(?P<num>\d{1,2})\.\.\."),
+        # Not the tail of a decimal (125,11...) and not a numbered issue (№12...).
+        pattern=re.compile(r"(?<![\d.,#№])(?<![#№]\s)\b(?P<num>\d{1,2})\.\.\."),
         expand="Each integer as cardinal; keep pause dots as short pauses.",
         corpus_hits=32,
         examples=(

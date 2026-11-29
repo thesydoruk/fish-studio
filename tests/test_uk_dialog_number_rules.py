@@ -116,3 +116,9 @@ def test_abbreviated_unit_has_its_own_rule() -> None:
     assert classify_number_spans("формати: 2 мм")[0][0].id == "metric_unit"
     assert classify_number_spans("зі швидкістю 35 км/год")[0][0].id == "metric_unit"
     assert classify_number_spans("за 10 км")[0][0].id == "distance_unit"
+
+
+def test_calibre_power_and_numbered_issue() -> None:
+    assert classify_number_spans("під патрон .45 ACP")[0][0].id == "leading_dot"
+    assert classify_number_spans("знайдено 3^20 пунктів")[0][0].id == "power"
+    assert [rule.id for rule, _ in classify_number_spans("випуск №12...")] == ["hash_id"]
