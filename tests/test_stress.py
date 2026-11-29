@@ -16,6 +16,7 @@ from fish_studio.stress import (
     _load_variants,
     _match_case,
     _preferred_homonym_accent,
+    _reaccent_context_homonyms,
     _stress_dictionary,
     apply_lexicon,
     apply_stress_marks,
@@ -827,6 +828,44 @@ def test_variants_file_has_one_mark_per_entry_and_no_repeats() -> None:
         assert line not in seen, line
         seen.add(line)
     assert len(seen) > 100
+
+
+def test_pronoun_after_a_preposition_takes_the_first_syllable() -> None:
+    assert _reaccent_context_homonyms("Іди до мене́, у тебе́ є час.") == (
+        "Іди до ме́не, у те́бе є час."
+    )
+    assert _reaccent_context_homonyms("Для цього́ треба час.") == "Для цьо́го треба час."
+    assert _reaccent_context_homonyms("Річ у тому, на чому він стоїть.") == (
+        "Річ у то́му, на чо́му він стоїть."
+    )
+    assert _reaccent_context_homonyms("До свого́ дому. Крім того́, є ще одне.") == (
+        "До сво́го дому. Крім то́го, є ще одне."
+    )
+    # Without a preposition nothing moves.
+    assert _reaccent_context_homonyms("Він бачив мене́. Тому́ що так.") == (
+        "Він бачив мене́. Тому́ що так."
+    )
+    # A comma between the two: the word before is not this pronoun's preposition.
+    assert _reaccent_context_homonyms("Я за, тебе́ теж питали.") == "Я за, тебе́ теж питали."
+
+
+def test_second_pronoun_follows_the_first_only_in_the_same_case() -> None:
+    assert _reaccent_context_homonyms("До всього́ цього́ ще далеко.") == (
+        "До всьо́го цьо́го ще далеко."
+    )
+    assert _reaccent_context_homonyms("Без мене́ тебе́ б уже не було.") == (
+        "Без ме́не тебе́ б уже не було."
+    )
+
+
+def test_each_other_is_stressed_on_the_first_syllable() -> None:
+    assert _reaccent_context_homonyms("Вони розуміли одне одного.") == (
+        "Вони розуміли одне о́дного."
+    )
+    assert _reaccent_context_homonyms("Дивляться один на одного.") == "Дивляться один на о́дного."
+    assert _reaccent_context_homonyms("Допомагати один одному.") == "Допомагати один о́дному."
+    # One of several is not the pair.
+    assert _reaccent_context_homonyms("До одного з них.") == "До одно́го з них."
 
 
 def test_lexicon_fixes_yoho_and_vidbuvaietsia() -> None:

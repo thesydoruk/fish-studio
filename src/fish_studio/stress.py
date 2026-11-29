@@ -697,6 +697,92 @@ _CASTLE_BEFORE_ZAMOK = frozenset(
 )
 
 
+# After a preposition these pronouns carry the stress on the first syllable: «мене́», but
+# «до ме́не», «у те́бе», «для цьо́го», «на чо́му», «до сво́го дому». The dictionary knows
+# only the form without a preposition.
+_AFTER_PREPOSITION: dict[str, str] = {
+    "мене": "ме́не",
+    "тебе": "те́бе",
+    "себе": "се́бе",
+    "того": "то́го",
+    "цього": "цьо́го",
+    "чого": "чо́го",
+    "кого": "ко́го",
+    "всього": "всьо́го",
+    "усього": "усьо́го",
+    "мого": "мо́го",
+    "твого": "тво́го",
+    "свого": "сво́го",
+    "одного": "одно́го",
+    "тому": "то́му",
+    "цьому": "цьо́му",
+    "чому": "чо́му",
+    "кому": "ко́му",
+    "всьому": "всьо́му",
+    "усьому": "усьо́му",
+    "одному": "одно́му",
+}
+_PREPOSITIONS = frozenset(
+    {
+        "до",
+        "від",
+        "од",
+        "з",
+        "із",
+        "зі",
+        "зо",
+        "у",
+        "в",
+        "уві",
+        "на",
+        "за",
+        "для",
+        "без",
+        "про",
+        "при",
+        "по",
+        "під",
+        "над",
+        "перед",
+        "переді",
+        "між",
+        "поміж",
+        "через",
+        "крізь",
+        "повз",
+        "біля",
+        "коло",
+        "проти",
+        "навпроти",
+        "крім",
+        "окрім",
+        "серед",
+        "посеред",
+        "після",
+        "замість",
+        "щодо",
+        "навколо",
+        "довкола",
+        "попри",
+        "понад",
+        "заради",
+        "задля",
+        "завдяки",
+        "всупереч",
+    }
+)
+# «Один одного», «один до одного», «одне одному»: the second half of the pair has its
+# stress on the first syllable whatever stands between.
+_ONE = frozenset({"один", "одна", "одне", "одно", "одні"})
+_EACH_OTHER: dict[str, str] = {
+    "одного": "о́дного",
+    "одному": "о́дному",
+    "одним": "о́дним",
+    "одну": "о́дну",
+    "одній": "о́дній",
+}
+
+
 def _reaccent_context_homonyms(text: str) -> str:
     """Override Stanza/dict when nearby words pick the rare reading."""
     if not text:
@@ -706,12 +792,20 @@ def _reaccent_context_homonyms(text: str) -> str:
         return text
 
     plains = [_casefold_key(match.group(0)) for match in matches]
+    # Only spaces between a word and the next one: no comma, no full stop, no quote.
+    beside = [
+        not text[match.end() : following.start()].strip()
+        for match, following in zip(matches, matches[1:], strict=False)
+    ]
     out: list[str] = []
     last = 0
+    shifted = False  # the word before took its stress from a preposition
     for i, match in enumerate(matches):
         word = match.group(0)
         prev = plains[i - 1].split("-")[-1] if i else ""
         nxt = plains[i + 1].split("-")[0] if i + 1 < len(matches) else ""
+        beside_prev = i > 0 and beside[i - 1]
+        after_preposition = False
 
         if "-" in strip_stress_marks(word):
             stems = word.split("-")
@@ -747,6 +841,25 @@ def _reaccent_context_homonyms(text: str) -> str:
                 strip_stress_marks(word)[:1].isupper() and strip_stress_marks(word)[1:].islower()
             ):
                 word = _match_case(word, "за́мок")
+        elif (
+            plain in _EACH_OTHER
+            and beside_prev
+            and (
+                prev in _ONE
+                or (prev in _PREPOSITIONS and i > 1 and beside[i - 2] and plains[i - 2] in _ONE)
+            )
+        ):
+            word = _match_case(word, _EACH_OTHER[plain])
+        elif (
+            plain in _AFTER_PREPOSITION
+            and beside_prev
+            and (prev in _PREPOSITIONS or (shifted and prev[-3:] == plain[-3:]))
+        ):
+            # «для всьо́го цьо́го»: a second pronoun in the same case follows the first.
+            # «Без ме́не тебе́ б не було» has two that only stand side by side.
+            word = _match_case(word, _AFTER_PREPOSITION[plain])
+            after_preposition = True
+        shifted = after_preposition
 
         out.append(text[last : match.start()])
         out.append(word)
