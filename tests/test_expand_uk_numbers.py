@@ -302,3 +302,12 @@ def test_apostrophe_that_opens_a_quote_is_not_a_short_year() -> None:
     assert expand_uk_numbers("завдовжки '19 кроків") == "завдовжки 'дев'ятнадцять кроків"
     assert expand_uk_numbers("'50/50'") == "'п'ятдесят на п'ятдесят'"
     assert expand_uk_numbers("називають '41-м' -- за") == "називають 'сорок першим' -- за"
+
+
+def test_bare_year_closes_its_phrase() -> None:
+    assert (
+        expand_uk_numbers('у голозаписі "Менеджер міста 2078".')
+        == 'у голозаписі "Менеджер міста дві тисячі сімдесят восьмий".'
+    )
+    # A word after the number means it counts something.
+    assert "тридцять сім симульованих" in expand_uk_numbers("у 1872 з 1937 симульованих боїв")

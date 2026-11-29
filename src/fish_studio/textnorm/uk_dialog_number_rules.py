@@ -412,16 +412,19 @@ _RULES: tuple[NumberRule, ...] = (
     NumberRule(
         id="year_bare_fallout",
         description="Remaining 19xx/20xx years without 'року' (titles, product names).",
-        # Exclude round thousands (2000 caps/volts) — those stay cardinal.
+        # Exclude round thousands (2000 caps/volts) — those stay cardinal. A
+        # word right after the number means it counts something (1937 боїв),
+        # so only a number that closes its phrase is read as a year.
         pattern=re.compile(
-            r"\b(?P<num>(?:19[1-9]\d|20(?:0[1-9]|[1-9]\d)\d|229\d))\b"
+            r"(?<![\d.,:/'’-])(?P<num>19[1-9]\d|20(?:0[1-9]|[1-9]\d)|229\d)(?![\d-])"
+            r"(?![.,:/]\d)(?!\s+[^\W\d_])"
         ),
         expand="Prefer year reading ('дві тисячі сімдесят восьмий') unless "
         "nearby words imply a plain count/voltage/price (then cardinal).",
         corpus_hits=12,
         examples=(
             "голозаписі «Менеджер міста 2078»",
-            "колонія 2291 на краю сектора",
+            "Спеціальне видання 2076.",
         ),
     ),
     NumberRule(
