@@ -1008,3 +1008,35 @@ def test_stressify_reads_the_defaults_table_from_the_config() -> None:
     )
     assert stressify("Дякую.", config) == "Дя́кую."
     assert StressConfig().defaults_path == "configs/stress_defaults.txt"
+
+
+def test_imperative_is_not_read_as_a_noun() -> None:
+    marked = stressify(
+        "Говори прямо. Лови гранату! Ходи сюди.",
+        StressConfig(enabled=True, lexicon_path=str(_LEXICON), disambiguation="dictionary"),
+    )
+    for word in ("Говори́", "Лови́", "Ходи́"):
+        assert word in marked, word
+
+    r = _reaccent_context_homonyms
+    assert r("Поклади на стіл.") == "Поклади́ на стіл."
+    assert r("Величезні поклади мінералів.") == "Величезні по́клади мінералів."
+    assert r("Плати або йди. Без плати не піду.") == "Плати́ або йди. Без пла́ти не піду."
+    assert r("Гідної плати.") == "Гідної пла́ти."
+    assert r("Спали це місце.") == "Спали́ це місце."
+    assert r("Ми спали.") == "Ми спали."
+    assert r("Назви хоч одну причину. Без назви.") == "Назви́ хоч одну причину. Без на́зви."
+    assert r("Поділися зі мною.") == "Поділи́ся зі мною."
+    assert r("Куди вони поділися?") == "Куди вони поділися?"
+
+
+def test_vody_dushi_prava_robotamy_khana_follow_the_words_around_them() -> None:
+    r = _reaccent_context_homonyms
+    assert r("Трохи води? Стічні води.") == "Трохи води́? Стічні во́ди."
+    assert r("Ані душі.") == "Ані душі́."
+    assert r("Не маєте права тут бути.") == "Не маєте пра́ва тут бути."
+    assert r("Права рука.") == "Пра́ва рука."
+    assert r("Хто дав тобі права трощити?") == "Хто дав тобі пра́ва трощити?"
+    assert r("Свої права.") == "Свої права."
+    assert r("Воюють з роботами. Над роботами.") == "Воюють з ро́ботами. Над робо́тами."
+    assert r("Тобі хана! За великого хана!") == "Тобі хана́! За великого ха́на!"

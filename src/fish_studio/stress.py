@@ -918,6 +918,38 @@ _DEMONSTRATIVES = frozenset(
 _ONESELF = frozenset({"себе", "собі", "собою"})
 
 
+# An imperative that the tagger takes for a noun or a past tense. The imperative is what
+# dialogue means unless the words around say otherwise.
+# «Поклади́ на стіл», but «величезні по́клади мінералів».
+_BEFORE_DEPOSITS = frozenset({"величезні", "великі", "невеликі", "найкращі", "багаті", "значні"})
+_DEPOSITS_OF = frozenset({"мінералів", "руди", "заліза", "нефриту", "гелію", "металу", "золота"})
+# «Плати́ або йди», but «без пла́ти», «частину пла́ти», «гідної пла́ти».
+_BEFORE_PAY = frozenset(
+    {"від", "без", "для", "до", "щодо", "замість", "частину", "розмір", "чекаєш", "чекаю", "усі"}
+)
+# «Спали́ це місце», but «ми спа́ли».
+_BURN_WHAT = frozenset(
+    "це цей цю ці цих того ту ті їх його її мене все усе моє мої мою свій свою свої".split()
+)
+# «Назви́ хоч одну причину», but «без на́зви»: the imperative opens its clause.
+_BEFORE_IMPERATIVE = frozenset({"і", "й", "та", "то", "ну", "тоді", "просто", "краще", "спершу"})
+# «Поділи́ся зі мною», but «куди вони поді́лися?».
+_SHARE_WITH = frozenset({"з", "зі", "із", "цим", "тим", "своїм", "своїми", "інформацією"})
+# «Склянку води́», but «стічні во́ди», «ці во́ди».
+_BEFORE_WATERS = frozenset(
+    "стічні ґрунтові підземні територіальні нейтральні прибережні небезпечні відкриті темні "
+    "глибокі тихі каламутні благословенні ці ті всі усі такі чужі наші ваші їхні мої твої "
+    "свої".split()
+)
+# «Не маєте пра́ва», «пра́ва рука», but «свої права́», «права́ людини».
+_HAVE = frozenset(
+    "маю маєш має маємо маєте мають мав мала мали дав дала дали давав немає нема без".split()
+)
+_RIGHT_SIDE = frozenset({"рука", "нога", "сторона", "частина", "половина"})
+# «З ро́ботами», but «над робо́тами».
+_BEFORE_WORKS = frozenset({"над", "інженерними", "науковими", "ремонтними", "будівельними"})
+
+
 def _looks_like_infinitive(word: str) -> bool:
     return len(word) > 3 and word.endswith(("ти", "тися", "тись")) and word not in _NOT_INFINITIVES
 
@@ -1045,6 +1077,41 @@ def _reaccent_context_homonyms(text: str) -> str:
             word = _match_case(word, "бою́" if beside_prev and prev in ("у", "в") else "бо́ю")
         elif plain == "заклад" and beside_prev and prev == "об":
             word = _match_case(word, "закла́д")  # «б'юся об закла́д»
+        elif plain == "поклади":
+            noun = (beside_prev and prev in _BEFORE_DEPOSITS) or (
+                beside_next and nxt in _DEPOSITS_OF
+            )
+            word = _match_case(word, "по́клади" if noun else "поклади́")
+        elif plain == "плати":
+            noun = beside_prev and (prev in _BEFORE_PAY or prev.endswith(("ої", "єї")))
+            word = _match_case(word, "пла́ти" if noun else "плати́")
+        elif plain == "спали" and beside_next and nxt in _BURN_WHAT:
+            word = _match_case(word, "спали́")
+        elif plain == "назви":
+            opens = (not beside_prev or prev in _BEFORE_IMPERATIVE) and beside_next
+            word = _match_case(word, "назви́" if opens else "на́зви")
+        elif (
+            plain == "поділися"
+            and beside_next
+            and (nxt in _SHARE_WITH or nxt.endswith(("ими", "ою")))
+        ):
+            word = _match_case(word, "поділи́ся")
+        elif plain == "води":
+            waters = beside_prev and prev in _BEFORE_WATERS
+            word = _match_case(word, "во́ди" if waters else "води́")
+        elif plain == "душі" and beside_prev and prev in ("ані", "ні", "скільки"):
+            word = _match_case(word, "душі́")  # «ані душі́»
+        elif plain == "права" and (
+            (beside_prev and prev in _HAVE)
+            or (beside_next and (nxt in _RIGHT_SIDE or _looks_like_infinitive(nxt)))
+        ):
+            word = _match_case(word, "пра́ва")  # «хто дав тобі пра́ва трощити»
+        elif plain == "роботами":
+            works = beside_prev and prev in _BEFORE_WORKS
+            word = _match_case(word, "робо́тами" if works else "ро́ботами")
+        elif plain == "хана":
+            khan = beside_prev and (prev in _PREPOSITIONS or prev.endswith("ого"))
+            word = _match_case(word, "ха́на" if khan else "хана́")
         elif plain == "страху":
             locative = beside_prev and (prev in _LOCATIVE_BEFORE_FEAR or prev.endswith("ому"))
             word = _match_case(word, "страху́" if locative else "стра́ху")

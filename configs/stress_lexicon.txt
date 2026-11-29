@@ -843,3 +843,8 @@
 теплоп'я́вк*
 теплоп'я́вок
 смоляни́ці
+
+# Imperatives the tagger reads as nouns; the noun hardly ever occurs in dialogue
+говори́
+лови́
+ходи́
