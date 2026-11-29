@@ -868,6 +868,37 @@ def test_each_other_is_stressed_on_the_first_syllable() -> None:
     assert _reaccent_context_homonyms("До одного з них.") == "До одно́го з них."
 
 
+def test_negative_pronoun_before_an_infinitive_without_ne_is_predicative() -> None:
+    assert _reaccent_context_homonyms("Я ні́чого не скажу.") == "Я нічо́го не скажу."
+    assert _reaccent_context_homonyms("Мені нічого сказати.") == "Мені ні́чого сказати."
+    assert _reaccent_context_homonyms("Мені більше нічого тобі сказати.") == (
+        "Мені більше ні́чого тобі сказати."
+    )
+    # «Не» in the clause: the usual negative, whatever follows.
+    assert _reaccent_context_homonyms("Я не хочу ні́кого вбивати.") == "Я не хочу ніко́го вбивати."
+    assert _reaccent_context_homonyms("Ніколи не кажи ніколи.") == "Ніко́ли не кажи ніко́ли."
+    assert _reaccent_context_homonyms("Мені ніколи балакати.") == "Мені ні́коли балакати."
+    assert _reaccent_context_homonyms("Їм нікуди тікати.") == "Їм ні́куди тікати."
+    # «Проти» only looks like an infinitive.
+    assert _reaccent_context_homonyms("Нічого проти.") == "Нічо́го проти."
+
+
+def test_komu_roky_shkoda_strakhu_follow_the_words_around_them() -> None:
+    assert _reaccent_context_homonyms("Кому це треба? На кому вина?") == (
+        "Кому́ це треба? На ко́му вина?"
+    )
+    assert _reaccent_context_homonyms("Два роки тому. Ці роки минули.") == (
+        "Два ро́ки тому. Ці роки́ минули."
+    )
+    assert _reaccent_context_homonyms("Шкода, що так. Супутня шкода в межах.") == (
+        "Шкода́, що так. Супутня шко́да в межах."
+    )
+    assert _reaccent_context_homonyms("Шкода від радіації.") == "Шко́да від радіації."
+    assert _reaccent_context_homonyms("Від страху тремтить. Живе у страху.") == (
+        "Від стра́ху тремтить. Живе у страху́."
+    )
+
+
 def test_lexicon_fixes_yoho_and_vidbuvaietsia() -> None:
     marked = stressify(
         "Що відбувається з його домом?",

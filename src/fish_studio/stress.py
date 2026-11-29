@@ -782,6 +782,76 @@ _EACH_OTHER: dict[str, str] = {
     "одній": "о́дній",
 }
 
+# «Нічого», «нікого», «ніколи»: (the usual negative, the predicative «there is nothing to»).
+# The second reading stands before an infinitive in a clause without «не»: «я нічо́го не
+# скажу», «мені ні́чого сказати»; «я ніко́ли не брехав», «мені ні́коли балакати».
+_NEGATIVE_PRONOUNS: dict[str, tuple[str, str]] = {
+    "нічого": ("нічо́го", "ні́чого"),
+    "нікого": ("ніко́го", "ні́кого"),
+    "нічим": ("нічи́м", "ні́чим"),
+    "нічому": ("нічо́му", "ні́чому"),
+    "нікому": ("ніко́му", "ні́кому"),
+    "ніколи": ("ніко́ли", "ні́коли"),
+    "нікуди": ("ніку́ди", "ні́куди"),
+    "ніде": ("ніде́", "ні́де"),
+    "ніяк": ("нія́к", "ні́як"),
+    "нізвідки": ("нізві́дки", "ні́звідки"),
+}
+_NEGATION = frozenset({"не", "нема", "немає", "ані"})
+# Words that may stand between the two: «нічого більше сказати», «нікому було допомогти».
+_BEFORE_INFINITIVE = frozenset(
+    {"було", "буде", "мені", "тобі", "нам", "вам", "йому", "їй", "їм", "більше", "тут", "там"}
+)
+_NOT_INFINITIVES = frozenset({"проти", "навпроти", "супроти", "почасти"})
+
+# «Два ро́ки», «три ро́ки», but «ці роки́».
+_COUNT_BEFORE_YEARS = frozenset({"два", "три", "чотири", "обидва", "половиною"})
+# «Шко́да» the noun stands after its adjective or before «від»; anywhere else the word is
+# «шкода́», a pity.
+_BEFORE_HARM = frozenset(
+    {
+        "супутня",
+        "побічна",
+        "велика",
+        "більша",
+        "значна",
+        "серйозна",
+        "непоправна",
+        "жодна",
+        "ніяка",
+        "завдана",
+        "заподіяна",
+        "вся",
+        "уся",
+    }
+)
+# «Від стра́ху», «без стра́ху», but «у страху́».
+_LOCATIVE_BEFORE_FEAR = frozenset({"у", "в", "на", "при"})
+
+
+def _looks_like_infinitive(word: str) -> bool:
+    return len(word) > 3 and word.endswith(("ти", "тися", "тись")) and word not in _NOT_INFINITIVES
+
+
+def _nothing_to(plains: list[str], beside: list[bool], at: int) -> bool:
+    """Whether the ні-word at ``at`` is the predicative one: «мені ні́чого сказати».
+
+    ``beside[k]`` says that words ``k`` and ``k + 1`` have only spaces between them.
+    """
+    last = len(plains) - 1
+    nxt = at + 1
+    if nxt <= last and beside[at] and plains[nxt] in _BEFORE_INFINITIVE:
+        nxt += 1
+    if nxt > last or not beside[nxt - 1] or not _looks_like_infinitive(plains[nxt]):
+        return False
+    start = at
+    while start > 0 and beside[start - 1]:
+        start -= 1
+    end = nxt
+    while end < last and beside[end]:
+        end += 1
+    return not any(word in _NEGATION for word in plains[start : end + 1])
+
 
 def _reaccent_context_homonyms(text: str) -> str:
     """Override Stanza/dict when nearby words pick the rare reading."""
@@ -805,6 +875,7 @@ def _reaccent_context_homonyms(text: str) -> str:
         prev = plains[i - 1].split("-")[-1] if i else ""
         nxt = plains[i + 1].split("-")[0] if i + 1 < len(matches) else ""
         beside_prev = i > 0 and beside[i - 1]
+        beside_next = i + 1 < len(matches) and beside[i]
         after_preposition = False
 
         if "-" in strip_stress_marks(word):
@@ -859,6 +930,20 @@ def _reaccent_context_homonyms(text: str) -> str:
             # «Без ме́не тебе́ б не було» has two that only stand side by side.
             word = _match_case(word, _AFTER_PREPOSITION[plain])
             after_preposition = True
+        elif plain in _NEGATIVE_PRONOUNS:
+            usual, predicative = _NEGATIVE_PRONOUNS[plain]
+            word = _match_case(word, predicative if _nothing_to(plains, beside, i) else usual)
+        elif plain == "кому":
+            word = _match_case(word, "кому́")
+        elif plain == "роки":
+            counted = beside_prev and prev in _COUNT_BEFORE_YEARS
+            word = _match_case(word, "ро́ки" if counted else "роки́")
+        elif plain == "шкода":
+            noun = (beside_prev and prev in _BEFORE_HARM) or (beside_next and nxt == "від")
+            word = _match_case(word, "шко́да" if noun else "шкода́")
+        elif plain == "страху":
+            locative = beside_prev and (prev in _LOCATIVE_BEFORE_FEAR or prev.endswith("ому"))
+            word = _match_case(word, "страху́" if locative else "стра́ху")
         shifted = after_preposition
 
         out.append(text[last : match.start()])
