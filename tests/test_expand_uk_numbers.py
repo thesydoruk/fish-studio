@@ -200,3 +200,62 @@ def test_round_thousand_is_one_ordinal_word() -> None:
     assert ordinal(2000, gender="fem") == "двотисячна"
     assert expand_uk_numbers("У 2000 році все почалося.") == "У двотисячному році все почалося."
     assert expand_uk_numbers("до 2000 року") == "до двотисячного року"
+
+
+def test_year_of_any_century_takes_the_case_of_its_noun() -> None:
+    # The year rules knew only 19xx and 20xx; the games are set in 22xx, 23xx and 12xx.
+    assert (
+        expand_uk_numbers("втекли до Квінсі у 2285 році.")
+        == "втекли до Квінсі у дві тисячі двісті вісімдесят п'ятому році."
+    )
+    assert expand_uk_numbers("до 2200 року") == "до дві тисячі двохсотого року"
+    assert (
+        expand_uk_numbers("Я був у Ривії 1268 року.")
+        == "Я був у Ривії тисяча двісті шістдесят восьмого року."
+    )
+    assert expand_uk_numbers("за 2077 рік.") == "за дві тисячі сімдесят сьомий рік."
+    assert expand_uk_numbers("Пам'ятаєш 964 рік?") == "Пам'ятаєш дев'ятсот шістдесят четвертий рік?"
+
+
+def test_a_count_of_years_is_not_a_year() -> None:
+    assert expand_uk_numbers("близько 2000 років тому") == "близько дві тисячі років тому"
+    assert expand_uk_numbers("Минув 101 рік.") == "Минув сто один рік."
+    assert expand_uk_numbers("21 рік тому") == "двадцять один рік тому"
+
+
+def test_year_pattern_stays_out_of_larger_numbers() -> None:
+    # «82 000» is joined to 82000 first; the year rule then matched its tail.
+    assert expand_uk_numbers("за всі 82 000 років") == "за всі вісімдесят дві тисячі років"
+    assert expand_uk_numbers("нагороду у 200 000 кришок") == "нагороду у двісті тисяч кришок"
+
+
+def test_number_after_a_preposition_needs_its_noun_to_be_a_year() -> None:
+    # Store numbers and counts follow «в» too; only «році», a suffix or the end
+    # of the phrase makes it a year.
+    assert "вісімнадцять немає" in expand_uk_numbers("Хіба в 1518 немає посібника?")
+    assert expand_uk_numbers("Це було у 2077.") == "Це було у дві тисячі сімдесят сьомому."
+
+
+def test_decades() -> None:
+    assert expand_uk_numbers("у 1950-х роках") == "у тисяча дев'ятсот п'ятдесятих роках"
+    assert expand_uk_numbers("ще у 2100-х.") == "ще у дві тисячі сотих."
+
+
+def test_year_abbreviation_reads_as_the_noun() -> None:
+    assert (
+        expand_uk_numbers("Дата: 15 березня 2275 р. Копія: штаб.")
+        == "Дата: п'ятнадцяте березня дві тисячі двісті сімдесят п'ятого року. Копія: штаб."
+    )
+    assert (
+        expand_uk_numbers("у 2077 р. він поїхав") == "у дві тисячі сімдесят сьомому році він поїхав"
+    )
+    assert (
+        expand_uk_numbers("з 1845 р. живе тут") == "з тисяча вісімсот сорок п'ятого року живе тут"
+    )
+
+
+def test_date_with_a_year_of_any_century() -> None:
+    assert (
+        expand_uk_numbers("27 вересня 2140 року")
+        == "двадцять сьоме вересня дві тисячі сто сорокового року"
+    )

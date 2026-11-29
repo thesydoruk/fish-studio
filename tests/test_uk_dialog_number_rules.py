@@ -72,3 +72,16 @@ def test_examples_on_each_rule_match_themselves() -> None:
                 matched_any = True
                 break
         assert matched_any, f"rule {rule.id} examples did not self-match"
+
+
+def test_year_of_any_century_before_its_noun() -> None:
+    hits = classify_number_spans("втекли до Квінсі у 2285 році.")
+    assert [rule.id for rule, _ in hits] == ["year_with_roku"]
+    hits = classify_number_spans("Я був у Ривії 1268 року.")
+    assert [rule.id for rule, _ in hits] == ["year_with_roku"]
+
+
+def test_year_rule_stays_out_of_counts() -> None:
+    assert [rule.id for rule, _ in classify_number_spans("82000 років")] == ["bare_thousands_plus"]
+    assert [rule.id for rule, _ in classify_number_spans("2000 років тому")] == ["duration_unit"]
+    assert [rule.id for rule, _ in classify_number_spans("у 1950-х роках")] == ["year_with_roku"]

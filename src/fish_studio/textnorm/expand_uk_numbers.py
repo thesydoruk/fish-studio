@@ -18,7 +18,6 @@ from fish_studio.textnorm.uk_numwords import (
     year_words,
 )
 
-_YEAR_DIGITS_RE = re.compile(r"(?:19|20)\d{2}|229\d")
 _UK_LANGS = frozenset({"uk", "ua", "ukrainian", "uk-ua", "uk_ua"})
 
 
@@ -26,9 +25,9 @@ def should_expand_numbers(language: str | None) -> bool:
     """True for Ukrainian (and when language is unset, which is the training default)."""
     if not language:
         return True
-    return language.strip().lower().replace("-", "_") in _UK_LANGS or language.strip().lower().startswith(
-        "uk"
-    )
+    return language.strip().lower().replace(
+        "-", "_"
+    ) in _UK_LANGS or language.strip().lower().startswith("uk")
 
 
 _THOUSANDS_SPACE_RE = re.compile(r"(?<=\d)\s+(?=\d{3}\b)")
@@ -201,29 +200,47 @@ def _expand_date(match: re.Match[str]) -> str:
     year = int(match.group("num"))
     day_words = ordinal(day, gender="neut", case="nom")
     year_part = f"{year_words(year, case='gen')} року"
-    return f"{day_words} {month} {year_part}"
+    return f"{day_words} {month} {year_part}{_period_after_abbreviation(match)}"
+
+
+_WORD_BEFORE_RE = re.compile(r"([^\W\d_]+)\s*$")
+_YEAR_CASE_BY_WORD: dict[str, str] = {"рік": "nom", "року": "gen", "році": "loc", "роком": "instr"}
+
+
+def _word_before(match: re.Match[str]) -> str:
+    """The word right in front of the match, or '' when something else stands there."""
+    word = _WORD_BEFORE_RE.search(match.string[: match.start()])
+    return word.group(1) if word else ""
+
+
+def _period_after_abbreviation(match: re.Match[str]) -> str:
+    """'.' when the match ended in «р.» and that dot also closed the sentence."""
+    if not match.group(0).endswith("."):
+        return ""
+    rest = match.string[match.end() :].lstrip()
+    return "." if not rest or rest[0].isupper() else ""
 
 
 def _expand_year_with_roku(match: re.Match[str]) -> str:
     span = match.group(0)
-    year_m = _YEAR_DIGITS_RE.search(span)
-    if not year_m:
-        return span
-    year = int(year_m.group(0))
-    lower = span.lower()
-    prefix = span[: year_m.start()]
-    suffix = span[year_m.end() :]
-    if re.match(r"-х\b", suffix, flags=re.IGNORECASE):
-        base = year_words(year, case="gen")
-        decade = base[:-3] + "их" if base.endswith("ого") else f"{base}их"
-        return prefix + decade + suffix[2:]
-    if re.match(r"-м[уы]\b", suffix, flags=re.IGNORECASE) or re.search(r"\bроці\b", lower):
-        words = year_words(year, case="loc")
-        suffix = re.sub(r"^-м[уы]\b", "", suffix, count=1, flags=re.IGNORECASE)
-        return prefix + words + suffix
-    if re.search(r"\bрок", lower):
-        return prefix + year_words(year, case="gen") + suffix
-    return prefix + year_words(year, case="loc") + suffix
+    if match.group("decade"):
+        return year_words(int(match.group("decade")), case="gen_pl")
+    for name in ("loc", "bare"):  # у 2077-му / у 2077: the preposition stays, the year is locative
+        if match.group(name):
+            prefix = span[: match.start(name) - match.start()]
+            return prefix + year_words(int(match.group(name)), case="loc")
+
+    year = int(match.group("num"))
+    word = match.group("word")
+    if word is None:
+        # 'р.' stands for року, or for році after у/в.
+        locative = _word_before(match).casefold() in ("у", "в")
+        noun = "році" if locative else "року"
+        words = year_words(year, case="loc" if locative else "gen")
+        return f"{words} {noun}{_period_after_abbreviation(match)}"
+    if word.casefold() == "рік" and year < 1000 and _plural_index(year) == 0:
+        return f"{cardinal(year)} {word}"  # 101 рік counts years
+    return f"{year_words(year, case=_YEAR_CASE_BY_WORD[word.casefold()])} {word}"
 
 
 def _expand_phone(match: re.Match[str]) -> str:
@@ -242,14 +259,10 @@ _TIME_CASE_BY_PREP: dict[str, str] = {
     "о": "loc",
     "об": "loc",
 }
-_WORD_BEFORE_RE = re.compile(r"([^\W\d_]+)\s*$")
 
 
 def _hour_case(match: re.Match[str]) -> str:
-    word = _WORD_BEFORE_RE.search(match.string[: match.start()])
-    if word is None:
-        return "nom"
-    return _TIME_CASE_BY_PREP.get(word.group(1).casefold(), "nom")
+    return _TIME_CASE_BY_PREP.get(_word_before(match).casefold(), "nom")
 
 
 def _expand_time(match: re.Match[str]) -> str:
@@ -371,6 +384,7 @@ _HYPHEN_ORDINAL_SUFFIX: dict[str, tuple[str, str]] = {
     "е": ("neut", "nom"),
     "х": ("masc", "gen_pl"),
 }
+
 
 def _expand_hyphen_ordinal(match: re.Match[str]) -> str:
     n = int(match.group("num"))

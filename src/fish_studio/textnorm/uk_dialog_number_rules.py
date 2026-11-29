@@ -64,7 +64,7 @@ _RULES: tuple[NumberRule, ...] = (
             r"(?i)\b(?P<day>\d{1,2})\s+"
             r"(?P<month>січня|лютого|березня|квітня|травня|червня|липня|серпня|"
             r"вересня|жовтня|листопада|грудня)\s+"
-            r"(?P<num>(?:19|20)\d{2})(?:\s*року)?\b"
+            r"(?P<num>[12]\d{3})(?!\d)(?:\s*(?:року\b|р\.))?"
         ),
         expand="Ordinal day + month + year as '… року' "
         "(e.g. 22 жовтня 2077 → двадцять друге жовтня дві тисячі сімдесят сьомого року).",
@@ -77,24 +77,33 @@ _RULES: tuple[NumberRule, ...] = (
     ),
     NumberRule(
         id="year_with_roku",
-        description="Year with explicit рік/року/році, 'у/в YYYY', or decade '1980-х'.",
+        description="Year before рік/року/році/роком or 'р.', 'у 2077-му', decade '1980-х', "
+        "and a bare 19xx/20xx after у/в that closes the phrase.",
+        # A year is any three- or four-digit number in front of the singular
+        # forms: 1269 року, 2285 році, 964 рік. 'Років' and 'роки' count years
+        # and belong to duration_unit. Digits on either side keep the pattern
+        # out of larger numbers (82000 років, 200000 кришок).
         pattern=re.compile(
             r"(?i)(?:"
-            r"(?:(?:\bу|\bв)\s+(?:19|20)\d{2}(?:-м[уы])?(?:\s*рок(?:у|і|ом)?)?)"
-            r"|(?:(?:19|20)\d{2}\s*рок(?:у|і|ів|и|ом)?\b)"
-            r"|(?:(?:19|20)\d{2}-х\b)"
-            r"|(?:(?:19|20)\d{2}\s*р\.?\b)"
+            r"(?<![\d.,:/'’-])(?P<num>\d{3,4})"
+            r"(?:\s+(?P<word>рік|року|році|роком)\b|\s*(?P<abbr>р\.)(?![^\W\d_]))"
+            r"|(?:\bу|\bв)\s+(?P<loc>(?:19|20)\d{2})-м[уы]\b"
+            r"|(?<![\d.,])(?P<decade>(?:19|20)\d{2})-х\b"
+            r"|(?:\bу|\bв)\s+(?P<bare>(?:19|20)\d{2})(?![\d-])(?!\s+[^\W\d_])"
             r")"
         ),
-        expand="Read as year: 'дві тисячі … року/році'; "
-        "'у 2077-му' → 'у дві тисячі сімдесят сьомому'; "
-        "'1980-х' → 'дев'ятнадцятивосьмих'.",
-        corpus_hits=34,
+        expand="Ordinal in the case of the noun: 'у 2285 році' → 'у дві тисячі двісті "
+        "вісімдесят п'ятому році', '1269 року' → 'тисяча двісті шістдесят дев'ятого року', "
+        "'за 2077 рік' → 'за дві тисячі сімдесят сьомий рік', '2275 р.' → '… п'ятого року'; "
+        "'у 2077-му' → 'у дві тисячі сімдесят сьомому'; '1980-х' → 'тисяча дев'ятсот вісімдесятих'.",
+        corpus_hits=120,
         examples=(
             "Від імені всіх нас у 2077 році…",
             "Битви - це так у 2077-му.",
             "наприкінці 2044 року містер Бредбертон нарешті досяг успіху",
             "фільми 1980-х",
+            "Я був у Ривії 1268 року, під час різні.",
+            "Пам'ятаєш 964 рік?",
         ),
     ),
     NumberRule(
@@ -177,9 +186,7 @@ _RULES: tuple[NumberRule, ...] = (
     NumberRule(
         id="caps_amount",
         description="Bottlecap prices / rewards.",
-        pattern=re.compile(
-            r"(?i)(?P<num>\d{1,6})\s*криш(?:ок|ки|ками|кам|ках|ка)?\b"
-        ),
+        pattern=re.compile(r"(?i)(?P<num>\d{1,6})\s*криш(?:ок|ки|ками|кам|ках|ка)?\b"),
         expand="Cardinal + 'кришок' (genitive plural for amounts).",
         corpus_hits=334,
         examples=(
@@ -191,11 +198,8 @@ _RULES: tuple[NumberRule, ...] = (
     NumberRule(
         id="vault_id",
         description="Vault / Сховище numbers — identifiers, not years.",
-        pattern=re.compile(
-            r"(?i)\b(?:сховищ(?:е|а|у|ем|і)|vault)\s*[#№]?\s*(?P<num>\d{1,3})\b"
-        ),
-        expand="Keep noun, expand id as cardinal "
-        "(Сховище 81 → Сховище вісімдесят один).",
+        pattern=re.compile(r"(?i)\b(?:сховищ(?:е|а|у|ем|і)|vault)\s*[#№]?\s*(?P<num>\d{1,3})\b"),
+        expand="Keep noun, expand id as cardinal (Сховище 81 → Сховище вісімдесят один).",
         corpus_hits=145,
         examples=(
             "Чули про Сховище 81?",
@@ -293,8 +297,7 @@ _RULES: tuple[NumberRule, ...] = (
         id="hash_id",
         description="Hash / № identifiers (docking bay, reactor, rule numbers).",
         pattern=re.compile(r"[#№]\s*(?P<num>\d{1,6})\b"),
-        expand="Optional 'номер' + cardinal "
-        "(№113 → номер сто тринадцять).",
+        expand="Optional 'номер' + cardinal (№113 → номер сто тринадцять).",
         corpus_hits=14,
         examples=(
             "Порада Підземки №113…",
@@ -340,8 +343,7 @@ _RULES: tuple[NumberRule, ...] = (
         id="numeric_range",
         description="Bare numeric ranges 10-15 / 70-30 (not ordinal tails).",
         pattern=re.compile(r"\b(?P<a>\d{1,4})[-–—‑](?P<num>\d{1,4})\b"),
-        expand="Both ends as cardinals with a spoken dash "
-        "(10-15 → десять — п'ятнадцять).",
+        expand="Both ends as cardinals with a spoken dash (10-15 → десять — п'ятнадцять).",
         corpus_hits=20,
         examples=("10-15", "70-30", "10–15"),
     ),
