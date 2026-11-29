@@ -13,6 +13,7 @@ from fish_studio.stress import (
     _is_name,
     _letter_core,
     _load_lexicon,
+    _match_case,
     _preferred_homonym_accent,
     _stress_dictionary,
     apply_lexicon,
@@ -722,3 +723,15 @@ def test_stanza_reads_capitalised_common_words_as_common_words() -> None:
     assert f"Багря{COMBINING_ACUTE}ний" in marked
     assert f"Нови{COMBINING_ACUTE}й" in marked
     assert f"Ки{COMBINING_ACUTE}їв" in marked
+
+
+def test_lexicon_keeps_capitals_inside_a_name() -> None:
+    assert _match_case("Волт-Тек", f"волт-те{COMBINING_ACUTE}к") == f"Волт-Те{COMBINING_ACUTE}к"
+    assert _match_case("ДіМА", f"ді{COMBINING_ACUTE}ма") == f"Ді{COMBINING_ACUTE}МА"
+    marked = stressify(
+        "Говорить Волт-Тек. ДіМА чекає у Фар-Гарбор.",
+        StressConfig(enabled=True, lexicon_path=str(_LEXICON), disambiguation="dictionary"),
+    )
+    assert f"Волт-Те{COMBINING_ACUTE}к" in marked
+    assert f"Ді{COMBINING_ACUTE}МА" in marked
+    assert f"Фар-Га{COMBINING_ACUTE}рбор" in marked

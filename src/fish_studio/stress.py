@@ -239,6 +239,13 @@ def _match_case(template: str, stressed: str) -> str:
     """Copy capitalisation from ``template`` onto a stressed lexicon form."""
     plain_template = strip_stress_marks(template)
     plain_stressed = strip_stress_marks(stressed)
+    if len(plain_template) == len(plain_stressed) and (
+        plain_template.casefold() == plain_stressed.casefold()
+    ):
+        # Same letters: keep the text's own, so a name written with inner
+        # capitals (Волт-Тек, ДіМА) is not flattened to the lexicon's lowercase.
+        letters = iter(plain_template)
+        return "".join(ch if ch == COMBINING_ACUTE else next(letters) for ch in stressed)
     if plain_template.isupper():
         out: list[str] = []
         for ch in stressed:
