@@ -544,6 +544,93 @@ def phone_words(span: str) -> str:
     return ", ".join(spoken)
 
 
+def digit_words(digits: str) -> str:
+    """Digit by digit: ``485130`` → ``чотири вісім п'ять один три нуль``."""
+    return " ".join(cardinal(int(ch)) for ch in digits)
+
+
+def code_number(digits: str) -> str:
+    """A group of digits inside a designation such as X6-88, RC7024 or A-003.
+
+    Up to three digits are a number, four are two pairs (``7024`` → ``сімдесят
+    двадцять чотири``), and a leading zero or a longer group is read digit by digit.
+    """
+    if digits.startswith("0") or len(digits) > 4:
+        return digit_words(digits)
+    if len(digits) < 4 or digits.endswith("000"):
+        return cardinal(int(digits))
+    head, tail = digits[:2], digits[2:]
+    return f"{cardinal(int(head))} {digit_words(tail) if tail.startswith('0') else cardinal(int(tail))}"
+
+
+# Latin letters by the names Ukrainian gives them in formulas, chess and callsigns.
+_LETTER_NAMES: dict[str, str] = {
+    "a": "а",
+    "b": "бе",
+    "c": "це",
+    "d": "де",
+    "e": "е",
+    "f": "еф",
+    "g": "же",
+    "h": "аш",
+    "i": "і",
+    "j": "йот",
+    "k": "ка",
+    "l": "ель",
+    "m": "ем",
+    "n": "ен",
+    "o": "о",
+    "p": "пе",
+    "q": "ку",
+    "r": "ер",
+    "s": "ес",
+    "t": "те",
+    "u": "у",
+    "v": "ве",
+    "w": "дубль-ве",
+    "x": "ікс",
+    "y": "ігрек",
+    "z": "зет",
+    "а": "а",
+    "б": "бе",
+    "в": "ве",
+    "г": "ге",
+    "ґ": "ґе",
+    "д": "де",
+    "е": "е",
+    "є": "є",
+    "ж": "же",
+    "з": "зе",
+    "и": "и",
+    "і": "і",
+    "ї": "ї",
+    "й": "йот",
+    "к": "ка",
+    "л": "ел",
+    "м": "ем",
+    "н": "ен",
+    "о": "о",
+    "п": "пе",
+    "р": "ер",
+    "с": "ес",
+    "т": "те",
+    "у": "у",
+    "ф": "еф",
+    "х": "ха",
+    "ц": "це",
+    "ч": "че",
+    "ш": "ша",
+    "щ": "ща",
+    "ю": "ю",
+    "я": "я",
+}
+
+
+def letter_name(letter: str) -> str:
+    """Spoken name of a Latin or Ukrainian letter: ``X`` → ``ікс``, ``H`` → ``аш``, ``Б`` → ``бе``."""
+    return _LETTER_NAMES.get(letter.casefold(), letter)
+
+
 def clock_minutes(n: int) -> str:
     """Minutes for HH:MM — ``04`` → ``нуль чотири``, ``35`` → ``тридцять п'ять``."""
     if n < 10:

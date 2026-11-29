@@ -42,11 +42,12 @@ def test_year_locative() -> None:
     assert hits[0][0].id == "year_with_roku"
 
 
-def test_alnum_codename_left_alone() -> None:
+def test_alnum_codename_is_one_span() -> None:
     hits = classify_number_spans("Ви ставите під сумнів мої накази, X6?")
     assert len(hits) == 1
     assert hits[0][0].id == "alnum_codename"
-    assert hits[0][0].leave_as_is is True
+    ids = [rule.id for rule, _ in classify_number_spans("H2-22 і модель RC7024")]
+    assert ids == ["alnum_codename", "alnum_codename"]
 
 
 def test_percent_and_countdown() -> None:

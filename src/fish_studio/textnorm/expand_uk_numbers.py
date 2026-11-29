@@ -12,9 +12,11 @@ from fish_studio.textnorm.uk_numwords import (
     cardinal,
     cardinal_genitive,
     clock_minutes,
+    code_number,
     compound_prefix,
     decimal_words,
     half_words,
+    letter_name,
     ordinal,
     phone_words,
     version_words,
@@ -589,6 +591,39 @@ def _expand_phone(match: re.Match[str]) -> str:
     return phone_words(match.group("num"))
 
 
+_CODE_ATOM_RE = re.compile(r"\d+|[A-Za-z]+|[А-ЯІЇЄҐ]+|[-‑/.]")
+
+
+def _expand_code(match: re.Match[str]) -> str:
+    """X6-88 → ікс шість вісімдесят вісім; HDB41-0803.1300 → аш де бе сорок один, нуль вісім…"""
+    capitals_only = not any(ch.islower() for ch in match.string)
+    words: list[str] = []
+    digits_before = 0  # length of the group of digits right before this one
+    dotted = False
+    for atom in _CODE_ATOM_RE.finditer(match.group("num")):
+        piece = atom.group(0)
+        if not piece[0].isalnum():
+            dotted = piece == "."
+            continue
+        if piece.isdigit():
+            # Two long groups in a row need a pause, and so does a dot between two groups.
+            if digits_before and (dotted or max(digits_before, len(piece)) >= 3):
+                words[-1] += ","
+            words.append(code_number(piece))
+            digits_before = len(piece)
+        else:
+            if len(piece) > 1 and capitals_only and not piece.isascii():
+                words.append(piece)  # a short word of a line set in capitals, not an abbreviation
+            else:
+                words.extend(letter_name(letter) for letter in piece)
+            digits_before = 0
+        dotted = False
+    spoken = " ".join(words)
+    if match.group("hash") and not _word_before(match).casefold().startswith("номер"):
+        return f"номер {spoken}"
+    return spoken
+
+
 # The hour is an ordinal, so the preposition in front of it sets the case:
 # "о 21:00" → о двадцять першій, "з 09.00 до 18.00" → з дев'ятої до вісімнадцятої.
 _TIME_CASE_BY_PREP: dict[str, str] = {
@@ -810,7 +845,11 @@ _LOCATIVE_PREPS = frozenset({"на", "у", "в", "о", "об", "при", "по"}
 
 
 def _expand_hyphen_ordinal(match: re.Match[str]) -> str:
-    suffix = match.group("suf").casefold()
+    written = match.group("suf")
+    if len(written) == 1 and written.isupper() and any(ch.islower() for ch in match.string):
+        # «Рю-де-Сен-Гілен, 33А»: a capital in a line that is not set in capitals is a letter.
+        return f"{cardinal(int(match.group('num')))} {letter_name(written)}"
+    suffix = written.casefold()
     if suffix == "й" and _word_before(match).casefold() in _LOCATIVE_PREPS:
         # «на 7-й стадії», «на 34-й сторінці»: the noun in -і shows a feminine locative.
         noun = _NOUN_AFTER_RE.match(match.string, match.end())
@@ -897,6 +936,7 @@ def _expand_bare(match: re.Match[str]) -> str:
 
 _HANDLERS: dict[str, Callable[[re.Match[str]], str]] = {
     # Keys must match NumberRule.id in uk_dialog_number_rules.py.
+    "alnum_codename": _expand_code,
     "date_day_month_year": _expand_date,
     "date_day_month": _expand_day_month,
     "year_range": _expand_year_range,

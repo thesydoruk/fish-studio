@@ -37,25 +37,45 @@ class NumberRule:
     """If true, do not expand to Ukrainian number-words (IDs, codes, caliber)."""
 
 
+# A designation is built from digits and short runs of capitals: X6-88, RC7024, 0SC-527,
+# CO2, А38, АК-47, 1408/ДЗ/54. A longer run or a word in mixed case (Ares2330, 48-ALPHA,
+# Кейн-9) is a name and stays as written. One lowercase Latin letter counts too (7c, d4).
+_CYRILLIC_CAPITALS = "А-ЯІЇЄҐ"
+_CODE_LETTERS = (
+    r"(?:(?<![A-Za-z])[A-Z]{1,3}(?![A-Za-z])"
+    r"|(?<![A-Za-z])[a-z](?![A-Za-z])"
+    rf"|(?<![{_CYRILLIC_CAPITALS}а-яіїєґ'’])[{_CYRILLIC_CAPITALS}]{{1,3}}(?![{_CYRILLIC_CAPITALS}а-яіїєґ'’]))"
+)
+# A dot joins only what is clearly the same designation: E50.100, 12.J.
+_CODE_JOINT = r"(?:[-‑/]|\.(?=\d)|\.(?=[A-Z](?!\w)))?"
+_CODE_PATTERN = (
+    r"(?<![\w,'’])(?<!(?<!\.)\.)(?P<hash>[#№]\s?)?(?P<num>"
+    rf"{_CODE_LETTERS}(?:{_CODE_JOINT}{_CODE_LETTERS})*{_CODE_JOINT}\d+"
+    rf"(?:{_CODE_JOINT}(?:{_CODE_LETTERS}|\d+))*"
+    # Digits first. «5-Й» and «33А» may be ordinals: the ordinal rule decides.
+    r"|(?!\d+[-‑]?[ЙЯЕЄАУЮІЇХМ](?!\w))"
+    rf"\d+(?:[-‑/]\d+)*{_CODE_JOINT}{_CODE_LETTERS}(?:{_CODE_JOINT}(?:{_CODE_LETTERS}|\d+))*"
+    r")(?![\w'’])"
+)
+
 # Priority: first match wins for overlapping spans.
 _RULES: tuple[NumberRule, ...] = (
     NumberRule(
         id="alnum_codename",
-        description="Letter+digit callsigns / synth names (X6, G5, H2, Z1, C4, B5-92, 1R).",
-        # Digit+letter branch is Latin-only so Ukrainian ordinals (15й, 2га) go
-        # to hyphen_ordinal instead of being left as codenames.
-        pattern=re.compile(
-            r"(?i)\b(?P<num>[A-ZА-ЯІЇЄҐ]\d{1,3}(?:[-–—‑]\d{1,3})?|\d{1,3}[A-Za-z])\b"
-        ),
-        expand="Spell letters then digits separately, or keep spoken letter-names; "
-        "never read as a cardinal year/amount.",
-        corpus_hits=118,
+        description="Designations of letters and digits: synth names (X6-88, G5), models "
+        "(RC7024, T-60), formulas (CO2), serial numbers (E50.100.1000), chess squares (d4).",
+        pattern=re.compile(_CODE_PATTERN),
+        expand="Each letter by its name, each group of digits as a number: up to three digits "
+        "as written, four in pairs, a leading zero or five and more digit by digit "
+        "(X6-88 → ікс шість вісімдесят вісім; A-003 → а нуль нуль три; "
+        "RC7024 → ер це сімдесят двадцять чотири). Never a year or an amount.",
+        corpus_hits=560,
         examples=(
             "Ви ставите під сумнів мої накази, X6?",
-            "G5 була моєю подругою, розумієш?",
             "B5-92, ініціалізувати заводське скидання.",
+            "Атмосфера Марса майже повністю складається з CO2.",
+            "серійний номер: E50.100.1000.",
         ),
-        leave_as_is=True,
     ),
     NumberRule(
         id="date_day_month_year",

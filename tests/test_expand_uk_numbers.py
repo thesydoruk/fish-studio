@@ -146,8 +146,19 @@ def test_library_notice_line() -> None:
     assert "з дев'ятої нуль нуль до вісімнадцятої нуль нуль" in out
 
 
-def test_alnum_left_alone() -> None:
-    assert expand_uk_numbers("Накази для X6.") == "Накази для X6."
+def test_designation_is_read_letter_by_letter() -> None:
+    assert expand_uk_numbers("Накази для X6.") == "Накази для ікс шість."
+    assert expand_uk_numbers("Розмовляє з X6-88.") == "Розмовляє з ікс шість вісімдесят вісім."
+    assert expand_uk_numbers("H2-22 у безпеці.") == "аш два двадцять два у безпеці."
+    assert expand_uk_numbers("складається з CO2.") == "складається з це о два."
+    assert expand_uk_numbers("броню T-60.") == "броню те шістдесят."
+    assert expand_uk_numbers("SY-920 — постійна зупинка") == (
+        "ес ігрек дев'ятсот двадцять — постійна зупинка"
+    )
+    assert expand_uk_numbers("Пішак на d4...") == "Пішак на де чотири..."
+    # Ukrainian letters have names too.
+    assert expand_uk_numbers("дозвіл А38 обов'язковий") == "дозвіл а тридцять вісім обов'язковий"
+    assert expand_uk_numbers("надійність, як АК-47.") == "надійність, як а ка сорок сім."
 
 
 def test_deal_and_ratio() -> None:
@@ -190,9 +201,9 @@ def test_hyphen_ordinals() -> None:
     assert expand_uk_numbers("15-ти") == "п'ятнадцяти"
     assert expand_uk_numbers("15th") == "п'ятнадцятий"
     assert expand_uk_numbers("10-15") == "десять — п'ятнадцять"
-    # Codenames stay; years keep their rules.
-    assert expand_uk_numbers("X6") == "X6"
-    assert expand_uk_numbers("1R") == "1R"
+    # Designations are read out; years keep their rules.
+    assert expand_uk_numbers("X6") == "ікс шість"
+    assert expand_uk_numbers("1R") == "один ер"
     assert "2077" not in expand_uk_numbers("у 2077-му")
     assert expand_uk_numbers("у 2077-му").endswith("ому")
     assert "1980" not in expand_uk_numbers("1980-х")
@@ -650,3 +661,40 @@ def test_numbered_issue_and_a_number_already_called_a_number() -> None:
     assert expand_uk_numbers("випуск №12... Та забудь.") == "випуск номер дванадцять... Та забудь."
     assert expand_uk_numbers("На табличці номер #10.") == "На табличці номер десять."
     assert expand_uk_numbers("Реактор №3 несправний.") == "Реактор номер три несправний."
+
+
+def test_digits_of_a_designation() -> None:
+    assert expand_uk_numbers("каркас силової броні X-01.") == "каркас силової броні ікс нуль один."
+    assert expand_uk_numbers("ящик — номер A-003.") == "ящик — номер а нуль нуль три."
+    assert expand_uk_numbers("модель RC7024,") == "модель ер це сімдесят двадцять чотири,"
+    assert expand_uk_numbers("Робочий журнал А-1190.") == "Робочий журнал а одинадцять дев'яносто."
+    assert expand_uk_numbers("серійний номер: E50.100.1000.") == (
+        "серійний номер: е п'ятдесят, сто, тисяча."
+    )
+    assert expand_uk_numbers("HDB41-0803.1300 (ПОВІШЕНИЙ)") == (
+        "аш де бе сорок один, нуль вісім нуль три, тринадцять нуль нуль (ПОВІШЕНИЙ)"
+    )
+    assert expand_uk_numbers("Посвідчення водія S91328862.") == (
+        "Посвідчення водія ес дев'ять один три два вісім вісім шість два."
+    )
+    assert expand_uk_numbers("Каталожний № J327.") == "Каталожний номер йот триста двадцять сім."
+
+
+def test_word_next_to_a_number_is_not_spelled() -> None:
+    assert expand_uk_numbers("FEV Кейн-9B у дії") == "FEV Кейн-дев'ять бе у дії"
+    assert expand_uk_numbers("Чарлі-3") == "Чарлі-три"
+    assert expand_uk_numbers("ОБРОБКИ 48-ALPHA.") == "ОБРОБКИ сорок вісім-ALPHA."
+    assert expand_uk_numbers("у відсіках від 3B-Forward") == "у відсіках від три бе-Forward"
+    assert expand_uk_numbers("15th") == "п'ятнадцятий"
+    # The full stop of a sentence is not part of the designation.
+    assert expand_uk_numbers("Дам тобі пораду, X6. Хочеш") == "Дам тобі пораду, ікс шість. Хочеш"
+
+
+def test_capital_after_a_house_number_is_a_letter() -> None:
+    assert expand_uk_numbers("Рю-де-Сен-Гілен, 33А?") == "Рю-де-Сен-Гілен, тридцять три а?"
+    assert expand_uk_numbers("Рю-де-Сен-Гілен, 33Б, квартира 20.") == (
+        "Рю-де-Сен-Гілен, тридцять три бе, квартира двадцять."
+    )
+    assert expand_uk_numbers("У розділі 2Б вказані") == "У розділі два бе вказані"
+    # In a line set in capitals the ending of an ordinal is a capital too.
+    assert expand_uk_numbers("НА 15-Й ДЕНЬ") == "НА п'ятнадцятий ДЕНЬ"
