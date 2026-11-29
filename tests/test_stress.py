@@ -978,6 +978,27 @@ def test_lexicon_file_marks_names_and_words_the_dictionary_lacks() -> None:
         assert word in marked, word
 
 
+def test_sam_is_the_very_after_a_demonstrative_or_a_preposition() -> None:
+    assert _reaccent_context_homonyms("Вона сама це знає.") == "Вона сама́ це знає."
+    assert _reaccent_context_homonyms("Та сама людина.") == "Та са́ма людина."
+    assert _reaccent_context_homonyms("З таким самим успіхом.") == "З таким са́мим успіхом."
+    assert _reaccent_context_homonyms("До самого кінця.") == "До са́мого кінця."
+    assert _reaccent_context_homonyms("Його самого не було.") == "Його самого́ не було.".replace(
+        "самого́", "само́го"
+    )
+    # «Для самого себе»: by oneself, whatever the preposition.
+    assert _reaccent_context_homonyms("Для самого себе.") == "Для само́го себе."
+
+
+def test_proshu_boiu_zaklad_follow_the_words_around_them() -> None:
+    assert _reaccent_context_homonyms("Прошу, сідайте.") == "Про́шу, сідайте."
+    assert _reaccent_context_homonyms("Я вас прошу.") == "Я вас прошу́."
+    assert _reaccent_context_homonyms("Прошу тебе, не треба.") == "Прошу́ тебе, не треба."
+    assert _reaccent_context_homonyms("У бою все інакше. До бою!") == "У бою́ все інакше. До бо́ю!"
+    assert _reaccent_context_homonyms("Б'юся об заклад.") == "Б'юся об закла́д."
+    assert _reaccent_context_homonyms("Цей заклад зачинено.") == "Цей заклад зачинено."
+
+
 def test_stressify_reads_the_defaults_table_from_the_config() -> None:
     config = StressConfig(
         enabled=True,

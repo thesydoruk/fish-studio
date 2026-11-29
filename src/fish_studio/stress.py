@@ -895,6 +895,29 @@ _BEFORE_HARM = frozenset(
 _LOCATIVE_BEFORE_FEAR = frozenset({"у", "в", "на", "при"})
 
 
+# «Сам» is stressed on the ending when it means «by oneself» (вона сама́, його само́го) and
+# on the stem when it means «the very» or «the same»: after a demonstrative (та са́ма, того
+# са́мого) and after a preposition (до са́мого кінця, у са́мому центрі).
+_SELF: dict[str, tuple[str, str]] = {
+    "сама": ("сама́", "са́ма"),
+    "самі": ("самі́", "са́мі"),
+    "саму": ("саму́", "са́му"),
+    "самою": ("само́ю", "са́мою"),
+    "самої": ("само́ї", "са́мої"),
+    "самій": ("самі́й", "са́мій"),
+    "самого": ("само́го", "са́мого"),
+    "самому": ("само́му", "са́мому"),
+    "самим": ("сами́м", "са́мим"),
+    "самих": ("сами́х", "са́мих"),
+}
+_DEMONSTRATIVES = frozenset(
+    "той та те ті того тієї тої тому тій ту тим тими тих тією "
+    "цей ця це ці цього цієї цьому цій цю цим цими цих цією "
+    "такий така таке такі такого такої такому такій таку таким такими таких такою".split()
+)
+_ONESELF = frozenset({"себе", "собі", "собою"})
+
+
 def _looks_like_infinitive(word: str) -> bool:
     return len(word) > 3 and word.endswith(("ти", "тися", "тись")) and word not in _NOT_INFINITIVES
 
@@ -1007,6 +1030,21 @@ def _reaccent_context_homonyms(text: str) -> str:
         elif plain == "шкода":
             noun = (beside_prev and prev in _BEFORE_HARM) or (beside_next and nxt == "від")
             word = _match_case(word, "шко́да" if noun else "шкода́")
+        elif plain in _SELF:
+            alone, very = _SELF[plain]
+            the_very = beside_prev and (
+                prev in _DEMONSTRATIVES
+                or (prev in _PREPOSITIONS and not (beside_next and nxt in _ONESELF))
+            )
+            word = _match_case(word, very if the_very else alone)
+        elif plain == "прошу":
+            # «Про́шу, сідайте» stands alone; «я вас прошу́», «прошу́ тебе» is the verb.
+            alone = not beside_prev and not beside_next
+            word = _match_case(word, "про́шу" if alone else "прошу́")
+        elif plain == "бою":
+            word = _match_case(word, "бою́" if beside_prev and prev in ("у", "в") else "бо́ю")
+        elif plain == "заклад" and beside_prev and prev == "об":
+            word = _match_case(word, "закла́д")  # «б'юся об закла́д»
         elif plain == "страху":
             locative = beside_prev and (prev in _LOCATIVE_BEFORE_FEAR or prev.endswith("ому"))
             word = _match_case(word, "страху́" if locative else "стра́ху")
