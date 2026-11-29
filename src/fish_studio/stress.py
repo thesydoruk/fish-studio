@@ -950,6 +950,25 @@ _RIGHT_SIDE = frozenset({"рука", "нога", "сторона", "частин
 _BEFORE_WORKS = frozenset({"над", "інженерними", "науковими", "ремонтними", "будівельними"})
 
 
+# «Якого ху́я», but «ні хуя́», «до хуя́», «на хуя́»; the same for «хера» and «хріна».
+_NOTHING_OF: dict[str, tuple[str, str]] = {
+    "хуя": ("ху́я", "хуя́"),
+    "хера": ("хе́ра", "хера́"),
+    "хріна": ("хрі́на", "хріна́"),
+}
+_BEFORE_NOTHING = frozenset({"ні", "ані", "до", "на", "ніц"})
+# «Завали́ пельку!», but «зава́ли на дорозі».
+_SHUT_WHAT = frozenset({"пельку", "пащу", "пащеку", "рота", "рот", "пику", "їбало", "вже"})
+# «Чо́ртів син», «цей бі́сів парк» (whose), but «до чорті́в», «пилових бісі́в» (of them).
+_DEVILS: dict[str, tuple[str, str]] = {
+    "чортів": ("чо́ртів", "чорті́в"),
+    "бісів": ("бі́сів", "бісі́в"),
+}
+_BEFORE_MANY = frozenset(
+    {"тисяча", "сто", "сотня", "купа", "зграя", "скільки", "багато", "мільйон"}
+)
+
+
 def _looks_like_infinitive(word: str) -> bool:
     return len(word) > 3 and word.endswith(("ти", "тися", "тись")) and word not in _NOT_INFINITIVES
 
@@ -1112,6 +1131,17 @@ def _reaccent_context_homonyms(text: str) -> str:
         elif plain == "хана":
             khan = beside_prev and (prev in _PREPOSITIONS or prev.endswith("ого"))
             word = _match_case(word, "ха́на" if khan else "хана́")
+        elif plain in _NOTHING_OF:
+            usual, none = _NOTHING_OF[plain]
+            word = _match_case(word, none if beside_prev and prev in _BEFORE_NOTHING else usual)
+        elif plain == "завали" and beside_next and nxt in _SHUT_WHAT:
+            word = _match_case(word, "завали́")
+        elif plain in _DEVILS:
+            whose, of_them = _DEVILS[plain]
+            counted = beside_prev and (
+                prev in _PREPOSITIONS or prev in _BEFORE_MANY or prev.endswith(("их", "іх"))
+            )
+            word = _match_case(word, whose if beside_next and not counted else of_them)
         elif plain == "страху":
             locative = beside_prev and (prev in _LOCATIVE_BEFORE_FEAR or prev.endswith("ому"))
             word = _match_case(word, "страху́" if locative else "стра́ху")

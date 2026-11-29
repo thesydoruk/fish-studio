@@ -348,7 +348,7 @@ def test_lexicon_marks_pokydok_vidstrilyty_and_swears() -> None:
     )
     assert f"По{COMBINING_ACUTE}кидьок" in marked
     assert f"відстріли{COMBINING_ACUTE}ти" in marked
-    assert f"Наху{COMBINING_ACUTE}й" in marked
+    assert f"На{COMBINING_ACUTE}хуй" in marked
     assert f"пизде{COMBINING_ACUTE}ць" in marked
     assert f"Манда{COMBINING_ACUTE}" in marked
     assert f"ссикло{COMBINING_ACUTE}" in marked
@@ -1040,3 +1040,57 @@ def test_vody_dushi_prava_robotamy_khana_follow_the_words_around_them() -> None:
     assert r("Свої права.") == "Свої права."
     assert r("Воюють з роботами. Над роботами.") == "Воюють з ро́ботами. Над робо́тами."
     assert r("Тобі хана! За великого хана!") == "Тобі хана́! За великого ха́на!"
+
+
+def test_profanity_is_stressed_from_the_lexicon() -> None:
+    lexicon = _load_lexicon(str(_LEXICON))
+    for marked in (
+        "по́хуй",
+        "на́хуй",
+        "по́хер",
+        "нахуя́",
+        "ніхуя́",
+        "хуйня́",
+        "пизде́ць",
+        "їба́ний",
+        "йо́баний",
+        "ви́їбав",
+        "заїба́ло",
+        "від'їби́ся",
+        "довбойо́б",
+        "пі́дар",
+        "муда́к",
+        "мудака́",
+        "су́ки",
+        "су́чка",
+        "ку́рва",
+        "сра́на",
+        "засра́нець",
+        "обісра́вся",
+        "насця́в",
+        "гівню́к",
+        "приду́рки",
+        "ви́блядок",
+        "на́волоче",
+        "охує́нний",
+        "чорто́вськи",
+    ):
+        plain = strip_stress_marks(marked)
+        assert apply_lexicon(plain, lexicon) == marked
+        assert apply_lexicon(plain.capitalize(), lexicon) == marked.capitalize()
+    # Whatever the dictionary put there, the lexicon wins.
+    assert apply_lexicon("поху́й", lexicon) == "по́хуй"
+
+
+def test_khuia_khera_khrina_after_ni_and_do() -> None:
+    r = _reaccent_context_homonyms
+    assert r("Якого хуя ти тут робиш?") == "Якого ху́я ти тут робиш?"
+    assert r("Ні хуя собі!") == "Ні хуя́ собі!"
+    assert r("Там до хуя роботи.") == "Там до хуя́ роботи."
+    assert r("Якого хера? Ні хера не видно.") == "Якого хе́ра? Ні хера́ не видно."
+    assert r("Якого хріна? Ні хріна собі.") == "Якого хрі́на? Ні хріна́ собі."
+    assert r("Завали пельку!") == "Завали́ пельку!"
+    assert r("Чортів син! До чортів!") == "Чо́ртів син! До чорті́в!"
+    assert r("Цей бісів парк. Пилових бісів і досі повно.") == (
+        "Цей бі́сів парк. Пилових бісі́в і досі повно."
+    )
