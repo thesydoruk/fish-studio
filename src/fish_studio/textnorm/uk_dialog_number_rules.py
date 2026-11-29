@@ -433,6 +433,31 @@ _RULES: tuple[NumberRule, ...] = (
         ),
     ),
     NumberRule(
+        id="digit_compound",
+        description="A compound written with a number: 20-річний, 200-річну, 15-річчя. "
+        "The second half is lowercase: «429-Альфа» is a callsign.",
+        pattern=re.compile(
+            r"(?<![\d.,:/'’-])(?P<num>\d{1,4})[-‑](?P<word>[а-яіїєґ'’]{4,})(?![^\W\d_])"
+        ),
+        expand="The number as a prefix, written together "
+        "(20-річний → двадцятирічний; 200-річну → двохсотрічну; 34-річний → тридцятичотирирічний).",
+        corpus_hits=60,
+        examples=(
+            "гуля з 200-річним досвідом продажів",
+            "24-гранний кубик",
+        ),
+    ),
+    NumberRule(
+        id="hanging_compound",
+        description="The first halves of a list of compounds: 2-, 3- і 12-гранного.",
+        pattern=re.compile(
+            r"(?i)(?<![\d.,:/'’-])(?P<num>\d{1,3})[-‑](?=,|\s+(?:і|й|та|чи|або)\s+\d)"
+        ),
+        expand="The prefix with its hyphen kept (2-, 3- і 12-гранного → дво-, три- і дванадцятигранного).",
+        corpus_hits=2,
+        examples=("результат для 2-, 3-, 4-, 6- і 12-гранного кубика",),
+    ),
+    NumberRule(
         id="en_ordinal",
         description="English ordinal suffixes left in UK text: 1st, 2nd, 3rd, 15th.",
         pattern=re.compile(r"(?i)\b(?P<num>\d{1,4})(?P<suf>st|nd|rd|th)\b"),

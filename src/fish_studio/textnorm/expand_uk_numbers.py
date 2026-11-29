@@ -12,6 +12,7 @@ from fish_studio.textnorm.uk_numwords import (
     cardinal,
     cardinal_genitive,
     clock_minutes,
+    compound_prefix,
     decimal_words,
     half_words,
     ordinal,
@@ -372,6 +373,7 @@ _CONJUNCTIONS = frozenset({"чи", "або", "і", "й", "та"})
 _NUMBER_BEFORE_RE = re.compile(r"\d[\d.,]*\s*$")
 _WORDS_RE = re.compile(r"[^\W\d_]+")
 _NOUN_AFTER_RE = re.compile(r"\s+([^\W\d_]+)")
+_VOWELS = "аеєиіїоуюя"
 _INSTRUMENTAL_NOUN_ENDINGS = ("ами", "ями", "ьми")
 _INSTRUMENTAL_SINGULAR_ENDINGS = ("ою", "ею", "єю", "ом", "ем", "єм")
 _LOCATIVE_ENDINGS = ("ах", "ях")
@@ -743,6 +745,16 @@ def _ordinal_from_suffix(n: int, suf: str) -> str:
     return ordinal(n, gender=gender, case=case)
 
 
+def _expand_digit_compound(match: re.Match[str]) -> str:
+    word = match.group("word")
+    prefix = compound_prefix(int(match.group("num")), before_vowel=word[:1].casefold() in _VOWELS)
+    return prefix + word
+
+
+def _expand_hanging_compound(match: re.Match[str]) -> str:
+    return compound_prefix(int(match.group("num"))) + "-"
+
+
 def _expand_en_ordinal(match: re.Match[str]) -> str:
     return ordinal(int(match.group("num")), gender="masc", case="nom")
 
@@ -818,6 +830,8 @@ _HANDLERS: dict[str, Callable[[re.Match[str]], str]] = {
     "countdown": _expand_countdown,
     "hash_id": _expand_hash,
     "hyphen_ordinal": _expand_hyphen_ordinal,
+    "digit_compound": _expand_digit_compound,
+    "hanging_compound": _expand_hanging_compound,
     "en_ordinal": _expand_en_ordinal,
     "numeric_range": _expand_numeric_range,
     "decimal_or_version": _expand_decimal_or_version,

@@ -460,6 +460,36 @@ def ordinal(n: int, *, gender: str = "masc", case: str = "nom") -> str:
     return f"{head} {_HUNDREDS[hundreds]} {_ordinal_under_hundred(low, gender, case)}"
 
 
+_COMPOUND_ONES = {1: "одно", 2: "дво", 3: "три", 4: "чотири"}
+_COMPOUND_ONES_BEFORE_VOWEL = {2: "двох", 3: "трьох", 4: "чотирьох"}
+
+
+def compound_prefix(n: int, *, before_vowel: bool = False) -> str:
+    """A number as the first half of a compound: 20 → «двадцяти» (двадцятирічний).
+
+    The parts stand in the genitive and are written together; 1–4 at the end
+    have forms of their own (одно-, дво-, три-, чотири-), which turn into
+    двох-, трьох-, чотирьох- before a vowel (двохактний).
+    """
+    if n <= 0 or n >= 1_000_000:
+        raise ValueError(n)
+    thousands, rest = divmod(n, 1000)
+    parts: list[str] = []
+    if thousands:
+        parts.append(("" if thousands == 1 else compound_prefix(thousands)) + "тисячо")
+    hundreds, low = divmod(rest, 100)
+    if hundreds:
+        parts.append("сто" if hundreds == 1 else _HUNDREDS_CASES[hundreds][1])
+    tens, ones = divmod(low, 10) if low >= 20 else (0, low)
+    if tens:
+        # «дев'яносторічний» keeps the nominative; the other tens take the genitive.
+        parts.append(_NINETY[0] if tens == 9 else _under_thousand_in(tens * 10, "masc", 1))
+    if ones:
+        last = _COMPOUND_ONES_BEFORE_VOWEL.get(ones) if before_vowel else None
+        parts.append(last or _COMPOUND_ONES.get(ones) or _under_thousand_in(ones, "masc", 1))
+    return "".join(parts)
+
+
 def year_words(n: int, *, case: str = "nom") -> str:
     """Year as masculine ordinal phrase."""
     return ordinal(n, gender="masc", case=case)

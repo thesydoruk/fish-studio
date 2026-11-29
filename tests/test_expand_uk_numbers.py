@@ -7,6 +7,7 @@ import pytest
 from fish_studio.textnorm.expand_uk_numbers import expand_uk_numbers, should_expand_numbers
 from fish_studio.textnorm.uk_numwords import (
     cardinal,
+    compound_prefix,
     decimal_words,
     half_words,
     ordinal,
@@ -504,10 +505,6 @@ def test_stanza_supplies_the_gender_when_text_is_prepared() -> None:
     )
 
 
-def test_first_half_of_a_compound_is_left_alone() -> None:
-    assert expand_uk_numbers("гуля з 200-річним досвідом") == "гуля з двісті-річним досвідом"
-
-
 def test_more_ordinal_endings_after_a_number() -> None:
     assert expand_uk_numbers("з другої по 5-ту") == "з другої по п'яту"
     assert expand_uk_numbers("на 1-шу лінію") == "на першу лінію"
@@ -526,3 +523,34 @@ def test_ending_j_is_a_feminine_locative_before_a_noun_in_i() -> None:
     assert expand_uk_numbers("на 34-й сторінці") == "на тридцять четвертій сторінці"
     assert expand_uk_numbers("на 1-й поверх") == "на перший поверх"
     assert expand_uk_numbers("15-й загін") == "п'ятнадцятий загін"
+
+
+def test_compound_prefix() -> None:
+    assert compound_prefix(1) == "одно"
+    assert compound_prefix(2) == "дво"
+    assert compound_prefix(2, before_vowel=True) == "двох"
+    assert compound_prefix(20) == "двадцяти"
+    assert compound_prefix(34) == "тридцятичотири"
+    assert compound_prefix(40) == "сорока"
+    assert compound_prefix(90) == "дев'яносто"
+    assert compound_prefix(100) == "сто"
+    assert compound_prefix(225) == "двохсотдвадцятип'яти"
+    assert compound_prefix(4000) == "чотиритисячо"
+
+
+def test_number_and_word_joined_by_a_hyphen_are_one_word() -> None:
+    assert expand_uk_numbers("бачиш 60-річного чоловіка") == "бачиш шістдесятирічного чоловіка"
+    assert expand_uk_numbers("гуля з 200-річним досвідом") == "гуля з двохсотрічним досвідом"
+    assert expand_uk_numbers("24-гранний кубик") == "двадцятичотиригранний кубик"
+    assert expand_uk_numbers("40-тисячотонний дирижабль") == "сорокатисячотонний дирижабль"
+    assert expand_uk_numbers("відзначила 15-річчя") == "відзначила п'ятнадцятиріччя"
+    assert expand_uk_numbers("2-актна п'єса") == "двохактна п'єса"
+    assert expand_uk_numbers("для 2-, 3- і 12-гранного кубика") == (
+        "для дво-, три- і дванадцятигранного кубика"
+    )
+
+
+def test_callsign_with_a_capital_is_no_compound() -> None:
+    assert (
+        expand_uk_numbers("розвідгрупа 429-Альфа") == "розвідгрупа чотириста двадцять дев'ять-Альфа"
+    )

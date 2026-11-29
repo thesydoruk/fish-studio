@@ -103,3 +103,10 @@ def test_hours_and_ordinals_before_a_noun() -> None:
     assert classify_number_spans("з 0600 до 1800")[0][0].id == "military_hours"
     assert classify_number_spans("на 8 поверсі")[0][0].id == "ordinal_before_noun"
     assert classify_number_spans("8 поверхів")[0][0].id == "bare_int"
+
+
+def test_compounds_and_hanging_halves() -> None:
+    assert classify_number_spans("200-річним досвідом")[0][0].id == "digit_compound"
+    assert classify_number_spans("по 5-ту")[0][0].id == "hyphen_ordinal"
+    ids = [rule.id for rule, _ in classify_number_spans("для 2-, 3- і 12-гранного")]
+    assert ids == ["hanging_compound", "hanging_compound", "digit_compound"]
