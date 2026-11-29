@@ -58,6 +58,12 @@ services:
     environment:
       DATA_ROOT: /data
       FISH_SPEECH_BASE_URL: http://vllm:${VLLM_PORT:-8091}
+      # The voice gate runs ECAPA on the CPU from asyncio.to_thread workers. Every
+      # worker that enters Torch gets its own OpenMP team (32 threads on this box)
+      # and its own malloc arenas: 850+ threads and 14 GB RSS on 2026-10-22.
+      OMP_NUM_THREADS: "2"
+      MKL_NUM_THREADS: "2"
+      MALLOC_ARENA_MAX: "2"
     volumes:
       - ./.env:/app/.env:ro
       - ./data:/data
