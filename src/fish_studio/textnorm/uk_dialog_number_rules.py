@@ -77,6 +77,28 @@ _RULES: tuple[NumberRule, ...] = (
         ),
     ),
     NumberRule(
+        id="date_day_month",
+        description="Day + month name without a year, one day or two joined by і/та/чи.",
+        # An abbreviated month counts only in front of a short year (6 ЛЮТ, '51):
+        # ЛИСТ and ЛИП are words of their own in a line set in capitals.
+        pattern=re.compile(
+            r"(?<![\d.,:/'’-])(?P<num>\d{1,2})"
+            r"(?:\s+(?P<conj>(?i:і|й|та|чи|або))\s+(?P<second>\d{1,2}))?\s+"
+            r"(?:(?P<month>(?i:січня|лютого|березня|квітня|травня|червня|липня|серпня|"
+            r"вересня|жовтня|листопада|грудня))(?![^\W\d_])"
+            r"|(?P<abbr>СІЧ|ЛЮТ|БЕР|КВІТ|ТРАВ|ЧЕРВ|ЛИП|СЕРП|ВЕР|ЖОВТ|ЛИСТ|ГРУД)\.?(?=,?\s*['’]\d{2}))"
+        ),
+        expand="Neuter ordinal: genitive where the date says when (повернувся 14 травня → "
+        "чотирнадцятого травня), nominative where it names the day (на 4 березня → на четверте "
+        "березня; день народження — 11 червня → одинадцяте червня).",
+        corpus_hits=34,
+        examples=(
+            "Коли я повернувся сюди 14 травня, Комуна вже впала.",
+            "Ми все ще орієнтуємося на 4 березня.",
+            "'М' згадується 9 і 15 березня.",
+        ),
+    ),
+    NumberRule(
         id="year_range",
         description="Two years joined by a dash before роки/років (vintages, reigns).",
         pattern=re.compile(

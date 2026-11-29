@@ -217,6 +217,22 @@ _DATE_NAMED_AFTER = frozenset(
     }
 )
 _WORD_BEFORE_COMMA_RE = re.compile(r"([^\W\d_]+),?\s*$")
+_MONTH_BY_ABBREVIATION: dict[str, str] = {
+    "СІЧ": "січня",
+    "ЛЮТ": "лютого",
+    "БЕР": "березня",
+    "КВІТ": "квітня",
+    "ТРАВ": "травня",
+    "ЧЕРВ": "червня",
+    "ЛИП": "липня",
+    "СЕРП": "серпня",
+    "ВЕР": "вересня",
+    "ЖОВТ": "жовтня",
+    "ЛИСТ": "листопада",
+    "ГРУД": "грудня",
+}
+
+
 def _date_case(match: re.Match[str]) -> str:
     before = match.string[: match.start()].rstrip()
     after = match.string[match.end() :].lstrip()
@@ -238,6 +254,15 @@ def _expand_date(match: re.Match[str]) -> str:
     day = _day_words(int(match.group("day")), _date_case(match))
     year_part = f"{year_words(int(match.group('num')), case='gen')} року"
     return f"{day} {match.group('month')} {year_part}{_period_after_abbreviation(match)}"
+
+
+def _expand_day_month(match: re.Match[str]) -> str:
+    case = _date_case(match)
+    month = match.group("month") or _MONTH_BY_ABBREVIATION[match.group("abbr")]
+    days = _day_words(int(match.group("num")), case)
+    if match.group("second"):
+        days += f" {match.group('conj')} {_day_words(int(match.group('second')), case)}"
+    return f"{days} {month}"
 
 
 _WORD_BEFORE_RE = re.compile(r"([^\W\d_]+)\s*$")
@@ -545,6 +570,7 @@ def _expand_bare(match: re.Match[str]) -> str:
 _HANDLERS: dict[str, Callable[[re.Match[str]], str]] = {
     # Keys must match NumberRule.id in uk_dialog_number_rules.py.
     "date_day_month_year": _expand_date,
+    "date_day_month": _expand_day_month,
     "year_range": _expand_year_range,
     "short_year": _expand_short_year,
     "century": _expand_century,

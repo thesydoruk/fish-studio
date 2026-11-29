@@ -91,3 +91,9 @@ def test_short_year_century_and_range() -> None:
     assert classify_number_spans("У '26 році")[0][0].id == "short_year"
     assert classify_number_spans("у 17 столітті")[0][0].id == "century"
     assert classify_number_spans("Тут 1245–1254 роки...")[0][0].id == "year_range"
+
+
+def test_day_and_month_without_a_year_is_a_date() -> None:
+    assert classify_number_spans("повернувся 14 травня")[0][0].id == "date_day_month"
+    ids = [rule.id for rule, _ in classify_number_spans("з 23 жовтня 2077 року")]
+    assert ids == ["date_day_month_year"]

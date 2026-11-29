@@ -327,3 +327,38 @@ def test_full_date_says_when_unless_it_names_the_day() -> None:
     assert expand_uk_numbers("23 жовтня 2077 року вона була в епіцентрі.") == (
         f"двадцять третього жовтня {year} вона була в епіцентрі."
     )
+
+
+def test_day_and_month_without_a_year() -> None:
+    assert expand_uk_numbers("Коли я повернувся сюди 14 травня, Комуна вже впала.") == (
+        "Коли я повернувся сюди чотирнадцятого травня, Комуна вже впала."
+    )
+    assert expand_uk_numbers("Минулої суботи, 23 жовтня, дорогою") == (
+        "Минулої суботи, двадцять третього жовтня, дорогою"
+    )
+    assert expand_uk_numbers("Це ніч 4 березня, і") == "Це ніч четвертого березня, і"
+    assert expand_uk_numbers("'М' згадується 9 і 15 березня.") == (
+        "'М' згадується дев'ятого і п'ятнадцятого березня."
+    )
+
+
+def test_day_and_month_that_name_the_day() -> None:
+    assert (
+        expand_uk_numbers("Ми орієнтуємося на 4 березня.") == "Ми орієнтуємося на четверте березня."
+    )
+    assert expand_uk_numbers("мій день народження — 11 червня!") == (
+        "мій день народження — одинадцяте червня!"
+    )
+    assert expand_uk_numbers("він сьогодні, 11 червня!") == "він сьогодні, одинадцяте червня!"
+    assert expand_uk_numbers("Але щойно настає 1 січня") == "Але щойно настає перше січня"
+    assert expand_uk_numbers("23 жовтня.") == "двадцять третє жовтня."
+
+
+def test_abbreviated_month_before_a_short_year() -> None:
+    assert expand_uk_numbers("\"6 ЛЮТ, '51: Трохи") == "\"шостого лютого, п'ятдесят першого: Трохи"
+    # Without the year the capitals may be a word of their own.
+    assert expand_uk_numbers("5 ЛИСТ НА СТОЛІ") == "п'ять ЛИСТ НА СТОЛІ"
+
+
+def test_a_number_before_a_month_that_is_no_day() -> None:
+    assert expand_uk_numbers("40 травня") == "сорок травня"
