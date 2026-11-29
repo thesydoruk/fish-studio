@@ -30,10 +30,7 @@ def test_cardinals() -> None:
 
 def test_vault_and_caps() -> None:
     assert expand_uk_numbers("Чули про Сховище 81?") == "Чули про Сховище вісімдесят один?"
-    assert (
-        expand_uk_numbers("Мені потрібно 2000 кришок.")
-        == "Мені потрібно дві тисячі кришок."
-    )
+    assert expand_uk_numbers("Мені потрібно 2000 кришок.") == "Мені потрібно дві тисячі кришок."
 
 
 def test_date_and_year() -> None:
@@ -97,9 +94,7 @@ def test_percent_decimals_and_agreement() -> None:
 
 
 def test_duration_and_bare_decimals() -> None:
-    assert expand_uk_numbers("Кричали 5,02 секунди.") == (
-        "Кричали п'ять цілих дві сотих секунди."
-    )
+    assert expand_uk_numbers("Кричали 5,02 секунди.") == ("Кричали п'ять цілих дві сотих секунди.")
     assert expand_uk_numbers("будуть готові за 13.2 години") == (
         "будуть готові за тринадцять цілих дві десятих години"
     )
@@ -198,3 +193,10 @@ def test_hyphen_ordinals() -> None:
     assert "2077" not in expand_uk_numbers("у 2077-му")
     assert expand_uk_numbers("у 2077-му").endswith("ому")
     assert "1980" not in expand_uk_numbers("1980-х")
+
+
+def test_round_thousand_is_one_ordinal_word() -> None:
+    assert ordinal(1000) == "тисячний"
+    assert ordinal(2000, gender="fem") == "двотисячна"
+    assert expand_uk_numbers("У 2000 році все почалося.") == "У двотисячному році все почалося."
+    assert expand_uk_numbers("до 2000 року") == "до двотисячного року"

@@ -24,9 +24,7 @@ def test_priority_caps_not_year() -> None:
 
 
 def test_date_and_time() -> None:
-    hits = classify_number_spans(
-        "Запис номер три, 26 лютого 2077 року. Час... 12:35."
-    )
+    hits = classify_number_spans("Запис номер три, 26 лютого 2077 року. Час... 12:35.")
     ids = [rule.id for rule, _ in hits]
     assert "date_day_month_year" in ids
     assert "time_hhmm" in ids
@@ -34,10 +32,7 @@ def test_date_and_time() -> None:
 
 def test_phone_and_dotted_clock() -> None:
     ids = [
-        rule.id
-        for rule, _ in classify_number_spans(
-            "за номером 005-02-55-211. з 09.00 до 18.00."
-        )
+        rule.id for rule, _ in classify_number_spans("за номером 005-02-55-211. з 09.00 до 18.00.")
     ]
     assert ids == ["phone_hyphen", "time_hhmm_dot", "time_hhmm_dot"]
 

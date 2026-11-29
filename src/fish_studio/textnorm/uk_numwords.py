@@ -184,6 +184,20 @@ _HUNDRED_ORD_MASC = {
 }
 
 
+# Round thousands as one word: «у двотисячному році», not «у дві тисячі році».
+_THOUSAND_ORD_MASC = {
+    1: "тисячний",
+    2: "двотисячний",
+    3: "тритисячний",
+    4: "чотиритисячний",
+    5: "п'ятитисячний",
+    6: "шеститисячний",
+    7: "семитисячний",
+    8: "восьмитисячний",
+    9: "дев'ятитисячний",
+}
+
+
 def _ones(gender: str) -> tuple[str, ...]:
     if gender == "fem":
         return _ONES_FEM
@@ -388,7 +402,14 @@ def ordinal(n: int, *, gender: str = "masc", case: str = "nom") -> str:
     else:
         head = f"{_under_thousand(thousands, 'fem')} {_thousand_word(thousands)}"
     if rest == 0:
-        return head
+        base = _THOUSAND_ORD_MASC.get(thousands)
+        if base is None:
+            return head
+        if gender == "fem":
+            base = base[:-2] + "а"
+        elif gender == "neut":
+            base = base[:-2] + "е"
+        return _inflect(base, gender, case)
     if rest < 100:
         return f"{head} {_ordinal_under_hundred(rest, gender, case)}"
     hundreds, low = divmod(rest, 100)
