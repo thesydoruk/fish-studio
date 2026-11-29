@@ -8,42 +8,6 @@ from __future__ import annotations
 
 import re
 
-_ONES_MASC = (
-    "нуль",
-    "один",
-    "два",
-    "три",
-    "чотири",
-    "п'ять",
-    "шість",
-    "сім",
-    "вісім",
-    "дев'ять",
-)
-_ONES_FEM = (
-    "нуль",
-    "одна",
-    "дві",
-    "три",
-    "чотири",
-    "п'ять",
-    "шість",
-    "сім",
-    "вісім",
-    "дев'ять",
-)
-_ONES_NEUT = (
-    "нуль",
-    "одне",
-    "два",
-    "три",
-    "чотири",
-    "п'ять",
-    "шість",
-    "сім",
-    "вісім",
-    "дев'ять",
-)
 _TEENS = (
     "десять",
     "одинадцять",
@@ -198,74 +162,134 @@ _THOUSAND_ORD_MASC = {
 }
 
 
-def _ones(gender: str) -> tuple[str, ...]:
-    if gender == "fem":
-        return _ONES_FEM
-    if gender == "neut":
-        return _ONES_NEUT
-    return _ONES_MASC
+_CASE_INDEX = {"nom": 0, "gen": 1, "dat": 2, "acc": 3, "ins": 4, "loc": 5}
+
+# Forms in the order of _CASE_INDEX. The accusative is the inanimate one (equal
+# to the nominative); «бачу двох людей» needs the animacy of the noun, which
+# nothing here knows.
+_ONE_CASES = {
+    "masc": ("один", "одного", "одному", "один", "одним", "одному"),
+    "fem": ("одна", "однієї", "одній", "одну", "однією", "одній"),
+    "neut": ("одне", "одного", "одному", "одне", "одним", "одному"),
+}
+_TWO_CASES = {
+    "masc": ("два", "двох", "двом", "два", "двома", "двох"),
+    "fem": ("дві", "двох", "двом", "дві", "двома", "двох"),
+}
+_ONES_CASES = {
+    0: ("нуль", "нуля", "нулю", "нуль", "нулем", "нулі"),
+    3: ("три", "трьох", "трьом", "три", "трьома", "трьох"),
+    4: ("чотири", "чотирьох", "чотирьом", "чотири", "чотирма", "чотирьох"),
+    5: ("п'ять", "п'яти", "п'яти", "п'ять", "п'ятьма", "п'яти"),
+    6: ("шість", "шести", "шести", "шість", "шістьма", "шести"),
+    7: ("сім", "семи", "семи", "сім", "сьома", "семи"),
+    8: ("вісім", "восьми", "восьми", "вісім", "вісьма", "восьми"),
+    9: ("дев'ять", "дев'яти", "дев'яти", "дев'ять", "дев'ятьма", "дев'яти"),
+}
+_FORTY = ("сорок", "сорока", "сорока", "сорок", "сорока", "сорока")
+_NINETY = ("дев'яносто", "дев'яноста", "дев'яноста", "дев'яносто", "дев'яноста", "дев'яноста")
+_HUNDREDS_CASES = {
+    1: ("сто", "ста", "ста", "сто", "ста", "ста"),
+    2: ("двісті", "двохсот", "двомстам", "двісті", "двомастами", "двохстах"),
+    3: ("триста", "трьохсот", "трьомстам", "триста", "трьомастами", "трьохстах"),
+    4: ("чотириста", "чотирьохсот", "чотирьомстам", "чотириста", "чотирмастами", "чотирьохстах"),
+    5: ("п'ятсот", "п'ятисот", "п'ятистам", "п'ятсот", "п'ятьмастами", "п'ятистах"),
+    6: ("шістсот", "шестисот", "шестистам", "шістсот", "шістьмастами", "шестистах"),
+    7: ("сімсот", "семисот", "семистам", "сімсот", "сьомастами", "семистах"),
+    8: ("вісімсот", "восьмисот", "восьмистам", "вісімсот", "вісьмастами", "восьмистах"),
+    9: ("дев'ятсот", "дев'ятисот", "дев'ятистам", "дев'ятсот", "дев'ятьмастами", "дев'ятистах"),
+}
+# «десять», «двадцять», «п'ятнадцять» decline alike; «п'ятдесят» … «вісімдесят»
+# have no soft sign in the nominative.
+_SOFT_ENDINGS = ("ь", "и", "и", "ь", "ьма", "и")
+_HARD_ENDINGS = ("", "и", "и", "", "ьма", "и")
+# Singular, then plural with the genitive («п'ять тисяч») in the second place.
+_THOUSAND_SG = ("тисяча", "тисячі", "тисячі", "тисячу", "тисячею", "тисячі")
+_THOUSAND_PL = ("тисячі", "тисяч", "тисячам", "тисячі", "тисячами", "тисячах")
+_MILLION_SG = ("мільйон", "мільйона", "мільйону", "мільйон", "мільйоном", "мільйоні")
+_MILLION_PL = ("мільйони", "мільйонів", "мільйонам", "мільйони", "мільйонами", "мільйонах")
 
 
-def _under_thousand(n: int, gender: str) -> str:
+def _count_class(n: int) -> int:
+    """0 → one (1, 21…), 1 → few (2–4, 22–24…), 2 → many (0, 5–20…)."""
+    n = abs(n) % 100
+    if 11 <= n <= 14:
+        return 2
+    n %= 10
+    if n == 1:
+        return 0
+    return 1 if 2 <= n <= 4 else 2
+
+
+def _under_thousand_in(n: int, gender: str, case: int) -> str:
     if n < 0 or n >= 1000:
         raise ValueError(n)
     if n < 10:
-        return _ones(gender)[n]
+        if n == 1:
+            return _ONE_CASES[gender][case]
+        if n == 2:
+            return _TWO_CASES["fem" if gender == "fem" else "masc"][case]
+        return _ONES_CASES[n][case]
     if n < 20:
-        return _TEENS[n - 10]
+        return _TEENS[n - 10][:-1] + _SOFT_ENDINGS[case]
     if n < 100:
         tens, ones = divmod(n, 10)
-        if ones == 0:
-            return _TENS[tens]
-        return f"{_TENS[tens]} {_ones(gender)[ones]}"
+        if tens == 4:
+            word = _FORTY[case]
+        elif tens == 9:
+            word = _NINETY[case]
+        elif tens < 4:
+            word = _TENS[tens][:-1] + _SOFT_ENDINGS[case]
+        else:
+            word = _TENS[tens] + _HARD_ENDINGS[case]
+        return word if ones == 0 else f"{word} {_under_thousand_in(ones, gender, case)}"
     hundreds, rest = divmod(n, 100)
-    if rest == 0:
-        return _HUNDREDS[hundreds]
-    return f"{_HUNDREDS[hundreds]} {_under_thousand(rest, gender)}"
+    word = _HUNDREDS_CASES[hundreds][case]
+    return word if rest == 0 else f"{word} {_under_thousand_in(rest, gender, case)}"
+
+
+def _under_thousand(n: int, gender: str) -> str:
+    return _under_thousand_in(n, gender, 0)
+
+
+def _counted(count: int, case: int, singular: tuple[str, ...], plural: tuple[str, ...]) -> str:
+    """«тисяча» or «мільйон» after ``count``: дві тисячі, п'ять тисяч, до двох тисяч."""
+    kind = _count_class(count)
+    if kind == 0:
+        return singular[case]
+    if case in (0, 3):  # after a numeral in the nominative or accusative
+        return plural[0] if kind == 1 else plural[1]
+    return plural[case]
 
 
 def _thousand_word(n: int) -> str:
-    n = abs(n) % 100
-    if 11 <= n <= 14:
-        return "тисяч"
-    n %= 10
-    if n == 1:
-        return "тисяча"
-    if 2 <= n <= 4:
-        return "тисячі"
-    return "тисяч"
+    return _counted(n, 0, _THOUSAND_SG, _THOUSAND_PL)
 
 
-def _million_word(n: int) -> str:
-    n = abs(n) % 100
-    if 11 <= n <= 14:
-        return "мільйонів"
-    n %= 10
-    if n == 1:
-        return "мільйон"
-    if 2 <= n <= 4:
-        return "мільйони"
-    return "мільйонів"
-
-
-def cardinal(n: int, *, gender: str = "masc") -> str:
-    """Nominative cardinal. ``gender`` affects 1/2 (and compounds ending in them)."""
+def cardinal(n: int, *, gender: str = "masc", case: str = "nom") -> str:
+    """Cardinal in ``case``. ``gender`` affects 1 and 2 (and compounds ending in them)."""
     if n < 0:
-        return f"мінус {cardinal(-n, gender=gender)}"
-    if n < 1000:
-        return _under_thousand(n, gender)
-    if n < 1_000_000:
-        thousands, rest = divmod(n, 1000)
-        th_num = _under_thousand(thousands, "fem")
-        th_word = _thousand_word(thousands)
-        if rest == 0:
-            return f"{th_num} {th_word}"
-        return f"{th_num} {th_word} {_under_thousand(rest, gender)}"
+        return f"мінус {cardinal(-n, gender=gender, case=case)}"
+    if n >= 1_000_000_000:
+        raise ValueError(n)
+    index = _CASE_INDEX[case]
     millions, rest = divmod(n, 1_000_000)
-    head = f"{_under_thousand(millions, 'fem')} {_million_word(millions)}"
-    if rest == 0:
-        return head
-    return f"{head} {cardinal(rest, gender=gender)}"
+    thousands, units = divmod(rest, 1000)
+    parts: list[str] = []
+    if millions:
+        word = _counted(millions, index, _MILLION_SG, _MILLION_PL)
+        parts.append(
+            word if millions == 1 else f"{_under_thousand_in(millions, 'masc', index)} {word}"
+        )
+    if thousands:
+        word = _counted(thousands, index, _THOUSAND_SG, _THOUSAND_PL)
+        # «тисяча кришок», not «одна тисяча кришок».
+        parts.append(
+            word if thousands == 1 else f"{_under_thousand_in(thousands, 'fem', index)} {word}"
+        )
+    if units or not parts:
+        parts.append(_under_thousand_in(units, gender, index))
+    return " ".join(parts)
 
 
 def _inflect_ordinal_masc(nom: str, case: str) -> str:
@@ -358,6 +382,11 @@ def _gender_table(gender: str) -> dict[int, str]:
 
 
 def _inflect(nom: str, gender: str, case: str) -> str:
+    if case == "acc":
+        # «на восьму», «на третю»; a masculine or neuter ordinal looks like the nominative.
+        if gender != "fem" or not nom.endswith(("а", "я")):
+            return nom
+        return nom[:-1] + ("ю" if nom.endswith("я") else "у")
     if gender == "fem":
         return _inflect_ordinal_fem(nom, case)
     if gender == "neut":
@@ -479,86 +508,6 @@ def clock_minutes(n: int) -> str:
     return cardinal(n)
 
 
-_GEN_ONES = (
-    "нуля",
-    "одного",
-    "двох",
-    "трьох",
-    "чотирьох",
-    "п'яти",
-    "шести",
-    "семи",
-    "восьми",
-    "дев'яти",
-)
-_GEN_TEENS = (
-    "десяти",
-    "одинадцяти",
-    "дванадцяти",
-    "тринадцяти",
-    "чотирнадцяти",
-    "п'ятнадцяти",
-    "шістнадцяти",
-    "сімнадцяти",
-    "вісімнадцяти",
-    "дев'ятнадцяти",
-)
-_GEN_TENS = (
-    "",
-    "",
-    "двадцяти",
-    "тридцяти",
-    "сорока",
-    "п'ятдесяти",
-    "шістдесяти",
-    "сімдесяти",
-    "вісімдесяти",
-    "дев'яноста",
-)
-_GEN_HUNDREDS = (
-    "",
-    "ста",
-    "двохсот",
-    "трьохсот",
-    "чотирьохсот",
-    "п'ятисот",
-    "шестисот",
-    "семисот",
-    "восьмисот",
-    "дев'ятисот",
-)
-
-
-def _genitive_under_thousand(n: int) -> str:
-    if n < 10:
-        return _GEN_ONES[n]
-    if n < 20:
-        return _GEN_TEENS[n - 10]
-    if n < 100:
-        tens, ones = divmod(n, 10)
-        if ones == 0:
-            return _GEN_TENS[tens]
-        return f"{_GEN_TENS[tens]} {_GEN_ONES[ones]}"
-    hundreds, rest = divmod(n, 100)
-    if rest == 0:
-        return _GEN_HUNDREDS[hundreds]
-    return f"{_GEN_HUNDREDS[hundreds]} {_genitive_under_thousand(rest)}"
-
-
 def cardinal_genitive(n: int) -> str:
     """Genitive cardinal: ``15`` → ``п'ятнадцяти``, ``2`` → ``двох``."""
-    if n < 0:
-        return f"мінус {cardinal_genitive(-n)}"
-    if n < 1000:
-        return _genitive_under_thousand(n)
-    if n < 1_000_000:
-        thousands, rest = divmod(n, 1000)
-        # Genitive of "N тисяч"
-        if thousands == 1:
-            head = "тисячі"
-        else:
-            head = f"{_genitive_under_thousand(thousands)} тисяч"
-        if rest == 0:
-            return head
-        return f"{head} {_genitive_under_thousand(rest)}"
-    return cardinal(n)  # rare in dialogue; fall back
+    return cardinal(n, case="gen")

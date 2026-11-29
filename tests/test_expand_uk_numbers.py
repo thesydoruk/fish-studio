@@ -362,3 +362,32 @@ def test_abbreviated_month_before_a_short_year() -> None:
 
 def test_a_number_before_a_month_that_is_no_day() -> None:
     assert expand_uk_numbers("40 травня") == "сорок травня"
+
+
+def test_cardinal_declines_through_all_six_cases() -> None:
+    assert [cardinal(5, case=case) for case in ("nom", "gen", "dat", "acc", "ins", "loc")] == [
+        "п'ять",
+        "п'яти",
+        "п'яти",
+        "п'ять",
+        "п'ятьма",
+        "п'яти",
+    ]
+    assert cardinal(40, case="gen") == "сорока"
+    assert cardinal(90, case="ins") == "дев'яноста"
+    assert cardinal(250, case="gen") == "двохсот п'ятдесяти"
+    assert cardinal(437, case="ins") == "чотирмастами тридцятьма сьома"
+    assert cardinal(21, gender="fem", case="acc") == "двадцять одну"
+    assert cardinal(2, gender="fem") == "дві"
+
+
+def test_thousand_is_a_noun_of_its_own() -> None:
+    # «тисяча кришок», not «одна тисяча кришок»; and it declines.
+    assert cardinal(1000) == "тисяча"
+    assert cardinal(1500, case="acc") == "тисячу п'ятсот"
+    assert cardinal(1000, case="gen") == "тисячі"
+    assert cardinal(2000, case="gen") == "двох тисяч"
+    assert cardinal(5000, case="ins") == "п'ятьма тисячами"
+    assert cardinal(21000) == "двадцять одна тисяча"
+    assert cardinal(72000, case="gen") == "сімдесяти двох тисяч"
+    assert cardinal(2_500_000, case="gen") == "двох мільйонів п'ятисот тисяч"
