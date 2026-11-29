@@ -871,6 +871,19 @@ _NOT_INFINITIVES = frozenset({"проти", "навпроти", "супроти"
 
 # «Два ро́ки», «три ро́ки», but «ці роки́».
 _COUNT_BEFORE_YEARS = frozenset({"два", "три", "чотири", "обидва", "половиною"})
+# After два, три, чотири a noun keeps the stress of its genitive singular, not of its
+# plural: «два мі́сяці» (мі́сяця, but «ці місяці́»), «три по́ля», «дві руки́», «два бра́ти».
+# The numeral says the gender: «дві пта́шки» is the bird, «два шмато́чки» the piece.
+_TWO_TO_FOUR: dict[str, frozenset[str]] = {
+    "два": frozenset({"Masc", "Neut"}),
+    "обидва": frozenset({"Masc", "Neut"}),
+    "дві": frozenset({"Fem"}),
+    "обидві": frozenset({"Fem"}),
+    "три": frozenset({"Masc", "Neut", "Fem"}),
+    "чотири": frozenset({"Masc", "Neut", "Fem"}),
+}
+# The genitive singular of a masculine noun is spelled otherwise: «місяці» → «місяця».
+_MASCULINE_GENITIVE_ENDINGS = {"і": ("я", "ю"), "ї": ("я", "ю"), "и": ("а", "у")}
 # «Шко́да» the noun stands after its adjective or before «від»; anywhere else the word is
 # «шкода́», a pity.
 _BEFORE_HARM = frozenset(
@@ -914,14 +927,51 @@ _DEMONSTRATIVES = frozenset(
     "цей ця це ці цього цієї цьому цій цю цим цими цих цією "
     "такий така таке такі такого такої такому такій таку таким такими таких такою".split()
 )
+# A demonstrative makes «сам» the word «самий» only when the two agree: «та са́ма», but
+# «зроблю це сама́», where «це» is the object and «сама» the speaker herself.
+_AGREEING_DEMONSTRATIVES: dict[str, frozenset[str]] = {
+    form: frozenset(words.split())
+    for form, words in {
+        "сама": "та ця така одна",
+        "самі": "ті ці такі одні",
+        "саму": "ту цю таку одну",
+        "самою": "тією тою цією такою однією",
+        "самої": "тієї тої цієї такої однієї",
+        "самій": "тій цій такій одній",
+        "самого": "того цього такого одного",
+        "самому": "тому цьому такому одному",
+        "самим": "тим цим таким одним",
+        "самих": "тих цих таких одних",
+    }.items()
+}
 _ONESELF = frozenset({"себе", "собі", "собою"})
+# An extremity after the form makes it the very one: «до са́мого кінця», «на са́му вершину»,
+# «це са́ма суть». Read off the words that follow «сам» after a preposition in the corpus.
+_EXTREMITIES = frozenset(
+    "початку початок кінця кінці кінець кінцю краю краї край низу низ верху верх вершини вершині вершину вершина верхівці верхівки верхівку верхівка центрі центру центр серці серця серце гущу гущі дна дні дно глибин глибини глибину глибина народження дитинства світанку світання ранку межі межу межа кісток кісточок основ основи основа суть сутність точку порога обрію стелі воріт дверей кромки кореня коріння могили вістрі розпалі розквіті епіцентрі нутрощі вуха зав'язку зябра".split()
+)
 
 
 # An imperative that the tagger takes for a noun or a past tense. The imperative is what
 # dialogue means unless the words around say otherwise.
 # «Поклади́ на стіл», but «величезні по́клади мінералів».
 _BEFORE_DEPOSITS = frozenset({"величезні", "великі", "невеликі", "найкращі", "багаті", "значні"})
-_DEPOSITS_OF = frozenset({"мінералів", "руди", "заліза", "нефриту", "гелію", "металу", "золота"})
+_DEPOSITS_OF = frozenset(
+    {"мінералів", "руди", "заліза", "нефриту", "гелію", "металу", "золота", "корисних"}
+)
+# Words in the accusative an imperative takes right after it: «посади́ мене», «пощади́ нас».
+_OBJECTS = frozenset("мене тебе його її нас вас їх когось щось все усе екіпаж розум".split())
+# «Без поща́ди», «жодної поща́ди», «не давати поща́ди», but «пощади́ нас!».
+_BEFORE_MERCY = frozenset(
+    "без жодної ніякої ні не давати давай дасте даватиму знає знають благати благатиму "
+    "благатимуть благає благали просити просять проси чекай чекати буде передбачає".split()
+)
+# «Я втечу́», «не втечу́», but «планувати вте́чу», «на вте́чу».
+_BEFORE_I_RUN = frozenset("я не просто знову взагалі тихенько тоді сам сама вже".split())
+# «Іди́ твори́ історію», but «його тво́ри», «цінні тво́ри мистецтва».
+_BEFORE_CREATE = frozenset("іди йди ти давай ну тож просто".split())
+# «Вдала́, що співчуваю» (pretended), but «вда́ла вилазка» (successful).
+_PRETENDED_WHAT = frozenset("що ніби наче мертву непритомну сплячу".split())
 # «Плати́ або йди», but «без пла́ти», «частину пла́ти», «гідної пла́ти».
 _BEFORE_PAY = frozenset(
     {"від", "без", "для", "до", "щодо", "замість", "частину", "розмір", "чекаєш", "чекаю", "усі"}
@@ -966,6 +1016,113 @@ _DEVILS: dict[str, tuple[str, str]] = {
 _BEFORE_MANY = frozenset(
     {"тисяча", "сто", "сотня", "купа", "зграя", "скільки", "багато", "мільйон"}
 )
+
+
+def _vowel_ordinal(word: str, accent: int) -> int:
+    """Which vowel of ``word`` a dictionary accent (insert-after index) falls on, from 1."""
+    return sum(ch in _UK_VOWELS for ch in word[:accent])
+
+
+def _mark_vowel(word: str, ordinal: int) -> str:
+    seen = 0
+    for at, ch in enumerate(word):
+        if ch in _UK_VOWELS:
+            seen += 1
+            if seen == ordinal:
+                return word[: at + 1] + COMBINING_ACUTE + word[at + 1 :]
+    return word
+
+
+def _dictionary_rows(trie, word: str) -> list[tuple[list[str], list[int]]]:
+    from ukrainian_word_stress.stressify_ import _parse_dictionary_value
+
+    values = _dictionary_values(trie, word)
+    return list(_parse_dictionary_value(values[0])) if values else []
+
+
+def _gender(tags: list[str]) -> str | None:
+    return next((tag[7:] for tag in tags if tag.startswith("Gender=")), None)
+
+
+def _genitive_singular_vowel(trie, plain: str, rows, gender: str) -> int | None:
+    """The stressed vowel of the genitive singular of the ``gender`` noun spelled ``plain``
+    in the plural, when the dictionary is sure of it."""
+    found = {
+        _vowel_ordinal(plain, accent)
+        for tags, accents in rows
+        if "Number=Sing" in tags and "Case=Gen" in tags and _gender(tags) == gender
+        for accent in accents
+    }
+    if not found and gender == "Masc":
+        # The genitive singular of a masculine noun is spelled otherwise: «місяці» → «місяця».
+        for ending in _MASCULINE_GENITIVE_ENDINGS.get(plain[-1], ()):
+            other = plain[:-1] + ending
+            for tags, accents in _dictionary_rows(trie, other):
+                # A row without tags is the word's only reading.
+                if not tags or (
+                    "Number=Sing" in tags and "Case=Gen" in tags and _gender(tags) == "Masc"
+                ):
+                    found.update(_vowel_ordinal(other, accent) for accent in accents)
+    return found.pop() if len(found) == 1 else None
+
+
+@lru_cache(maxsize=4096)
+def _counted_form(plain: str, genders: frozenset[str], direct: bool) -> str | None:
+    """The noun stressed as after два, три, чотири, or None when the dictionary cannot say.
+
+    ``genders`` are the ones the numeral allows. Every plural of the spelling in those genders
+    must point to the same vowel. ``direct`` is false when a word stands between the numeral
+    and this one; then a word that can be a verb is left alone («два тижні жили»).
+    """
+    trie = _stress_dictionary()
+    if trie is None or sum(ch in _UK_VOWELS for ch in plain) < 2:
+        return None
+    rows = _dictionary_rows(trie, plain)
+    if any("upos=ADJ" in tags or (not direct and "upos=VERB" in tags) for tags, _ in rows):
+        return None
+    plurals = {
+        _gender(tags)
+        for tags, _ in rows
+        if "upos=NOUN" in tags
+        and "Number=Plur" in tags
+        and ("Case=Nom" in tags or "Case=Acc" in tags)
+    }
+    plurals = {gender for gender in plurals if gender in genders}
+    if not plurals:
+        return None
+    targets = {_genitive_singular_vowel(trie, plain, rows, gender) for gender in plurals}
+    offered = {_vowel_ordinal(plain, accent) for _, accents in rows for accent in accents}
+    if len(targets) != 1 or len(offered) < 2:
+        return None
+    target = targets.pop()
+    return _mark_vowel(plain, target) if target in offered else None
+
+
+def _is_dictionary_noun(plain: str) -> bool:
+    trie = _stress_dictionary()
+    return trie is not None and any(
+        "upos=NOUN" in tags for tags, _ in _dictionary_rows(trie, plain)
+    )
+
+
+def _counted_by_two_to_four(plains: list[str], beside: list[bool], at: int):
+    """The genders a numeral 2-4 right before the word allows, and whether it stands right
+    before it or before one word agreeing with it («три зламані ребра», «обидва їхні сини»)."""
+    if at < 1 or not beside[at - 1]:
+        return None
+    before = plains[at - 1]
+    if before in _TWO_TO_FOUR:
+        return _TWO_TO_FOUR[before], True
+    if (
+        at >= 2
+        and beside[at - 2]
+        and plains[at - 2] in _TWO_TO_FOUR
+        and len(before) >= 3
+        and before.endswith(("і", "ї"))
+        and not _is_dictionary_noun(before)
+    ):
+        return _TWO_TO_FOUR[plains[at - 2]], False
+    return None
 
 
 def _looks_like_infinitive(word: str) -> bool:
@@ -1031,7 +1188,11 @@ def _reaccent_context_homonyms(text: str) -> str:
             word = "-".join(rewritten)
 
         plain = _casefold_key(word)
-        if plain == "коли" and prev in _DRINK_BEFORE_KOLI:
+        numeral = _counted_by_two_to_four(plains, beside, i)
+        counted = _counted_form(plain, *numeral) if numeral else None
+        if counted:
+            word = _match_case(word, counted)
+        elif plain == "коли" and prev in _DRINK_BEFORE_KOLI:
             word = _match_case(word, "ко́ли")
         elif plain in {"яка", "яку"} and prev in _YAK_ANIMAL_PREV:
             word = _match_case(word, "я́ка" if plain == "яка" else "я́ку")
@@ -1082,9 +1243,12 @@ def _reaccent_context_homonyms(text: str) -> str:
             word = _match_case(word, "шко́да" if noun else "шкода́")
         elif plain in _SELF:
             alone, very = _SELF[plain]
-            the_very = beside_prev and (
-                prev in _DEMONSTRATIVES
-                or (prev in _PREPOSITIONS and not (beside_next and nxt in _ONESELF))
+            the_very = (beside_next and nxt in _EXTREMITIES) or (
+                beside_prev
+                and (
+                    prev in _AGREEING_DEMONSTRATIVES[plain]
+                    or (prev in _PREPOSITIONS and not (beside_next and nxt in _ONESELF))
+                )
             )
             word = _match_case(word, very if the_very else alone)
         elif plain == "прошу":
@@ -1106,8 +1270,46 @@ def _reaccent_context_homonyms(text: str) -> str:
         elif plain == "спали" and beside_next and nxt in _BURN_WHAT:
             word = _match_case(word, "спали́")
         elif plain == "назви":
+            # «що не назви́» (you name it) is the imperative too.
             opens = (not beside_prev or prev in _BEFORE_IMPERATIVE) and beside_next
-            word = _match_case(word, "назви́" if opens else "на́зви")
+            word = _match_case(
+                word, "назви́" if opens or (beside_prev and prev == "не") else "на́зви"
+            )
+        elif plain == "ловлю":
+            # «Ловлю́ сигнал», «ловлю́ себе на тому»; the noun only after a preposition.
+            word = _match_case(word, "ло́влю" if beside_prev and prev in _PREPOSITIONS else "ловлю́")
+        elif plain == "пощади":
+            if (beside_prev and prev in _BEFORE_MERCY) or (beside_next and nxt == "не"):
+                word = _match_case(word, "поща́ди")
+            elif (beside_next and nxt in _OBJECTS) or (not beside_prev and not beside_next):
+                word = _match_case(word, "пощади́")
+        elif plain == "посади" and beside_next and nxt in _OBJECTS:
+            word = _match_case(word, "посади́")  # «посади́ мене за гашетку»
+        elif plain == "розкладу" and (
+            (beside_next and nxt in _OBJECTS | {"тобі", "вам", "приманку", "по"})
+            or (beside_prev and prev in {"я", "зараз", "давай", "гаразд"})
+        ):
+            word = _match_case(word, "розкладу́")  # «розкладу́ все по поличках»
+        elif plain == "вини" and beside_prev and prev == "не":
+            word = _match_case(word, "вини́")  # «не вини́ себе»
+        elif plain == "втечу" and beside_prev and prev in _BEFORE_I_RUN:
+            word = _match_case(word, "втечу́")
+        elif plain == "твори":
+            creates = beside_prev and prev in _BEFORE_CREATE
+            works = (beside_prev and not creates) or (beside_next and nxt == "мистецтва")
+            word = _match_case(word, "тво́ри" if works else "твори́")
+        elif plain == "доросла":
+            # «доросла́ до», «ще не доросла́», «щойно я доросла́» (grew up), else the adjective.
+            grew = (beside_next and nxt == "до") or (
+                beside_prev
+                and prev in ("не", "я", "щойно")
+                and not (beside_next and nxt in ("жінка", "людина", "дівчина", "дівчинка"))
+            )
+            word = _match_case(word, "доросла́" if grew else "доро́сла")
+        elif plain == "вдала":
+            # «Я вдала́, що співчуваю»: a comma may stand before «що».
+            pretended = nxt in _PRETENDED_WHAT
+            word = _match_case(word, "вдала́" if pretended else "вда́ла")
         elif (
             plain == "поділися"
             and beside_next

@@ -1101,3 +1101,49 @@ def test_yaka_after_the_word_yak_is_the_pronoun() -> None:
     kept = "Он як? Яка́ великодушність. Як яка́ халепа."
     assert _reaccent_context_homonyms(kept) == kept
     assert _reaccent_context_homonyms("Роги яка стирчать.") == "Роги я́ка стирчать."
+
+
+def test_a_noun_after_two_to_four_takes_the_genitive_singular_stress() -> None:
+    assert _reaccent_context_homonyms("Минуло два місяці́.") == "Минуло два мі́сяці."
+    assert _reaccent_context_homonyms("Три поля́ й чотири крила.") == "Три по́ля й чотири крила́."
+    assert _reaccent_context_homonyms("Обидва брати́ тут.") == "Обидва бра́ти тут."
+    # One word agreeing with the noun may stand between them.
+    assert _reaccent_context_homonyms("три зламані ре́бра") == "три зламані ребра́"
+    # The numeral's gender picks the noun: «пта́шка» the bird, «шмато́чок» the piece.
+    assert _reaccent_context_homonyms("дві пташки́") == "дві пта́шки"
+    assert _reaccent_context_homonyms("два шмато́чки") == "два шмато́чки"
+    # Without a numeral, or with a verb after a noun, nothing changes.
+    assert _reaccent_context_homonyms("Ці місяці́ минули.") == "Ці місяці́ минули."
+    assert _reaccent_context_homonyms("Два ти́жні жили́.") == "Два ти́жні жили́."
+    # Where the dictionary has no second reading of the spelling, the word is left alone.
+    assert _reaccent_context_homonyms("два сини́") == "два сини́"
+
+
+def test_sam_agrees_with_its_demonstrative_and_reads_an_extremity_after_it() -> None:
+    assert _reaccent_context_homonyms("Я та сама дівчина.") == "Я та са́ма дівчина."
+    # «це» is the object here, not a word agreeing with «сама».
+    assert _reaccent_context_homonyms("Зроблю це сама.") == "Зроблю це сама́."
+    assert _reaccent_context_homonyms("Це сама вершина гри.") == "Це са́ма вершина гри."
+    assert _reaccent_context_homonyms("Це підточує самі основи.") == "Це підточує са́мі основи."
+
+
+def test_a_verb_form_is_told_from_a_noun_or_an_adjective_by_its_neighbours() -> None:
+    cases = {
+        "Не вини себе.": "Не вини́ себе.",
+        "Я вдала, що співчуваю.": "Я вдала́, що співчуваю.",
+        "Вдала вилазка.": "Вда́ла вилазка.",
+        "Пощади нас!": "Пощади́ нас!",
+        "Без пощади!": "Без поща́ди!",
+        "Пощади не буде.": "Поща́ди не буде.",
+        "Іди твори історію.": "Іди твори́ історію.",
+        "Я читав його твори.": "Я читав його тво́ри.",
+        "Ловлю сигнал.": "Ловлю́ сигнал.",
+        "Посади мене за гашетку.": "Посади́ мене за гашетку.",
+        "Я просто втечу.": "Я просто втечу́.",
+        "Щойно доросла до школи.": "Щойно доросла́ до школи.",
+        "Вона вже доросла.": "Вона вже доро́сла.",
+        "Що не назви, усе є.": "Що не назви́, усе є.",
+        "Розкладу тобі все.": "Розкладу́ тобі все.",
+    }
+    for plain, marked in cases.items():
+        assert _reaccent_context_homonyms(plain) == marked, plain

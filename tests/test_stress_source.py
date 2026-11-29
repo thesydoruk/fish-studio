@@ -144,3 +144,19 @@ def test_the_json_request_carries_the_original() -> None:
     )
     assert body.source_text == "Robots about."
     assert JsonSynthesisRequest(text="Тут роботи.", speaker_wav_b64="AAAA").source_text is None
+
+
+def test_a_reading_can_name_the_words_it_cannot_precede(tmp_path: Path) -> None:
+    cues = load_source_cues(_table(tmp_path, "саму́ : itself herself ! ту > вершину смерть\n"))
+    assert (
+        reaccent_by_source("Гірше за са́му битву.", "Worse than the battle itself.", cues)
+        == "Гірше за саму́ битву."
+    )
+    # «на саму вершину» is the very top, whatever else the line says.
+    kept = "Злетиш на са́му вершину."
+    assert reaccent_by_source(kept, "You'll find yourself at the top itself.", cues) == kept
+    # A comma after the form: the next word does not stand with it.
+    assert (
+        reaccent_by_source("Про са́му, вершину.", "About it itself, the top.", cues)
+        == "Про саму́, вершину."
+    )
