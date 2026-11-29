@@ -771,3 +771,15 @@ def test_spacing_acute_is_a_stress_mark_only_after_a_ukrainian_vowel() -> None:
     assert normalize_uk_text(f"L{acute}Insulinde") == "L'Insulinde"
     assert normalize_uk_text(f"п{acute}ять") == "п'ять"
     assert normalize_uk_text(f"ліхта{acute}рик") == f"ліхта{COMBINING_ACUTE}рик"
+
+
+def test_lexicon_pins_nuka_cola_and_two_undecided_words() -> None:
+    marked = stressify(
+        "Ага, маю Ядер-Колу. Пляшка Ядер-Коли краща за Ядер-Колою залитий стіл.",
+        StressConfig(enabled=True, lexicon_path=str(_LEXICON), disambiguation="dictionary"),
+    )
+    assert f"Ага{COMBINING_ACUTE}," in marked
+    assert f"ма{COMBINING_ACUTE}ю" in marked
+    assert f"Я{COMBINING_ACUTE}дер-Ко{COMBINING_ACUTE}лу" in marked
+    assert f"Я{COMBINING_ACUTE}дер-Ко{COMBINING_ACUTE}ли" in marked
+    assert f"Я{COMBINING_ACUTE}дер-Ко{COMBINING_ACUTE}лою" in marked

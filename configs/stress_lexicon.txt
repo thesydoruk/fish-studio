@@ -524,3 +524,15 @@
 # Imperatives the dictionary reads as a name when they open a sentence
 # (capital І: "Іди сюди" came out as the genitive of Іда, І́ди)
 іди́
+
+# Nuka-Cola keeps the drink's stress in every case; as two words the second
+# half was read as «коли» the conjunction or left to a guess between ко́лу / колу́
+я́дер-ко́ла
+я́дер-ко́ли
+я́дер-ко́лі
+я́дер-ко́лу
+я́дер-ко́лою
+
+# One reading in dialogue; the dictionary leaves the choice open
+ага́
+ма́ю
