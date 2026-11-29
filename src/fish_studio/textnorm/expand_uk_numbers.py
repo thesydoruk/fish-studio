@@ -34,8 +34,6 @@ def should_expand_numbers(language: str | None) -> bool:
 
 
 _THOUSANDS_SPACE_RE = re.compile(r"(?<=\d)\s+(?=\d{3}\b)")
-
-
 NounGenders = Callable[[str], Mapping[int, str]]
 """Text → {start offset of a noun: "fem" | "neut"}; masculine nouns need no entry."""
 
@@ -120,6 +118,22 @@ _UNIT_FORMS: dict[str, tuple[str, str, str, str]] = {
     "день": ("день", "дня", "дні", "днів"),
     "тиждень": ("тиждень", "тижня", "тижні", "тижнів"),
     "місяць": ("місяць", "місяця", "місяці", "місяців"),
+    "міліметр": ("міліметр", "міліметра", "міліметри", "міліметрів"),
+    "сантиметр": ("сантиметр", "сантиметра", "сантиметри", "сантиметрів"),
+    "кілограм": ("кілограм", "кілограма", "кілограми", "кілограмів"),
+    "кілогерц": ("кілогерц", "кілогерца", "кілогерци", "кілогерців"),
+}
+
+# Abbreviations are written out: the model would read «мм» letter by letter.
+_UNIT_BY_ABBREVIATION: dict[str, str] = {
+    "м": "метр",
+    "км": "кілометр",
+    "мм": "міліметр",
+    "см": "сантиметр",
+    "кг": "кілограм",
+    "кГц": "кілогерц",
+    "год": "година",
+    "км/год": "кілометр",
 }
 
 _UNIT_GENDER: dict[str, str] = {
@@ -216,6 +230,18 @@ def _generated_unit(key: str, kind: str | None, whole: int) -> str:
         return gen_sg
     one = gen_sg if kind == "half" else nom_sg  # півтора градуса / один градус
     return (one, nom_pl, gen_pl)[_plural_index(whole)]
+
+
+def _unit_in_words(key: str, kind: str | None, whole: int, case: str) -> str:
+    """The unit after a number in ``case``: п'ять міліметрів, до п'яти міліметрів, одну годину."""
+    nom_sg, gen_sg, _, gen_pl = _UNIT_FORMS[key]
+    one = kind is None and _plural_index(whole) == 0
+    if case == "acc" and one and _UNIT_GENDER.get(key) == "fem":
+        return nom_sg[:-1] + "у"
+    if case in ("nom", "acc"):
+        return _generated_unit(key, kind, whole)
+    # The other cases are rare after an abbreviation; the genitive covers «до», «близько», «від».
+    return gen_sg if one or kind == "decimal" else gen_pl
 
 
 def _inflect_unit(span: str, *, kind: str, whole: int) -> str:
@@ -648,18 +674,37 @@ def _expand_with_unit(match: re.Match[str]) -> str:
     if case == "nom" and gender == "fem" and match.group("unit").casefold().endswith("у"):
         case = "acc"  # the unit says it: «тридцять одну годину»
     words, kind, whole = _quantity_words(match.group("num"), gender=gender, case=case)
+    key = _UNIT_BY_ABBREVIATION.get(match.group("unit"))
+    if key is not None:
+        return f"{words} {_unit_in_words(key, kind, whole, case)}"
     span = _replace_first_number(span, words)
     if kind is not None:
         span = _inflect_unit(span, kind=kind, whole=whole)
     return span
 
 
+def _expand_metric_unit(match: re.Match[str]) -> str:
+    unit = match.group("unit")
+    key = _UNIT_BY_ABBREVIATION[unit]
+    gender = _UNIT_GENDER.get(key, "masc")
+    # «9-мм пістолет»: the hyphen makes it an attribute, which no preposition governs.
+    attribute = match.group(0)[len(match.group("num"))] in "-‑"
+    case = "nom" if attribute else _cardinal_case(match)
+    words, kind, whole = _quantity_words(match.group("num"), gender=gender, case=case)
+    spoken = f"{words} {_unit_in_words(key, kind, whole, case)}"
+    return f"{spoken} на годину" if unit == "км/год" else spoken
+
+
 def _expand_temperature(match: re.Match[str]) -> str:
     span = match.group(0)
-    words, kind, whole = _quantity_words(match.group("num"), case=_cardinal_case(match))
+    case = _cardinal_case(match)
+    words, kind, whole = _quantity_words(match.group("num"), case=case)
     # Prefer a spoken "градус…" form when only ° was present.
     if "°" in span and not re.search(r"градус", span, re.IGNORECASE):
-        return f"{words} {_generated_unit('градус', kind, whole)}"
+        scale = {"c": " Цельсія", "с": " Цельсія", "f": " Фаренгейта", "ф": " Фаренгейта"}.get(
+            (match.group("scale") or "").casefold(), ""
+        )
+        return f"{words} {_unit_in_words('градус', kind, whole, case)}{scale}"
     span = _replace_first_number(span, words)
     if kind is not None:
         span = _inflect_unit(span, kind=kind, whole=whole)
@@ -823,6 +868,7 @@ _HANDLERS: dict[str, Callable[[re.Match[str]], str]] = {
     "caps_amount": _expand_caps,
     "vault_id": _expand_vault,
     "duration_unit": _expand_with_unit,
+    "metric_unit": _expand_metric_unit,
     "distance_unit": _expand_with_unit,
     "temperature": _expand_temperature,
     "deal_split": _expand_deal,

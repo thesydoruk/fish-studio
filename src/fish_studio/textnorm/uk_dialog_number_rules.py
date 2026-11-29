@@ -327,13 +327,31 @@ _RULES: tuple[NumberRule, ...] = (
         ),
     ),
     NumberRule(
+        id="metric_unit",
+        description="A quantity with an abbreviated unit: 5 мм, 173 см, 60 кг, 24 год, 35 км/год, 9-мм.",
+        # Case-sensitive: кГц, and «М» / «КМ» in a line set in capitals are not units.
+        pattern=re.compile(
+            r"(?<![\d.,])(?P<num>\d{1,5}(?:[.,]\d+)?)(?:\s|[-‑])?"
+            r"(?P<unit>км/год|кГц|мм|см|кг|год)(?![^\W\d_/])"
+        ),
+        expand="The number, then the unit in words in the form the number asks for "
+        "(2 мм, 8 мм → два міліметри, вісім міліметрів; близько 173 см → близько ста сімдесяти "
+        "трьох сантиметрів; 4,46 мм → чотири цілих сорок шість сотих міліметра).",
+        corpus_hits=32,
+        examples=(
+            "котушкові формати: 2 мм, 8 мм, 12 мм",
+            "зі швидкістю 35 км/год.",
+        ),
+    ),
+    NumberRule(
         id="distance_unit",
         description="Distance with metric unit.",
         pattern=re.compile(
             r"(?i)(?<![\d.,])(?P<num>\d{1,5}(?:[.,]\d+)?)\s*"
             r"(?P<unit>м\b|метр(?:и|ів|а)|км\b|кілометр(?:и|ів|а))\b"
         ),
-        expand="Cardinal/decimal + unit words.",
+        expand="Cardinal/decimal + unit words; «м» and «км» are written out "
+        "(понад 1200 м → понад тисячу двісті метрів).",
         corpus_hits=5,
         examples=(
             "в межах 300 метрів",
@@ -346,7 +364,7 @@ _RULES: tuple[NumberRule, ...] = (
         description="Temperature in degrees.",
         pattern=re.compile(
             r"(?i)(?<![\d.,])(?P<num>-?\d{1,3}(?:[.,]\d+)?)\s*"
-            r"(?:°|градус(?:и|ів|а)?)\b"
+            r"(?:°(?:\s?(?P<scale>[CСFФ])(?![^\W\d_]))?|градус(?:и|ів|а)?\b)"
         ),
         expand="Cardinal/decimal + agreeing 'градус' form; X,5 reads 'з половиною' "
         "(173,5 градуса → сто сімдесят три з половиною градуси); "

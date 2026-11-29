@@ -110,3 +110,9 @@ def test_compounds_and_hanging_halves() -> None:
     assert classify_number_spans("по 5-ту")[0][0].id == "hyphen_ordinal"
     ids = [rule.id for rule, _ in classify_number_spans("для 2-, 3- і 12-гранного")]
     assert ids == ["hanging_compound", "hanging_compound", "digit_compound"]
+
+
+def test_abbreviated_unit_has_its_own_rule() -> None:
+    assert classify_number_spans("формати: 2 мм")[0][0].id == "metric_unit"
+    assert classify_number_spans("зі швидкістю 35 км/год")[0][0].id == "metric_unit"
+    assert classify_number_spans("за 10 км")[0][0].id == "distance_unit"

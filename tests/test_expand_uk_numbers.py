@@ -103,7 +103,7 @@ def test_duration_and_bare_decimals() -> None:
     )
     assert expand_uk_numbers("у 3,5 раза точніша") == "у три з половиною раза точніша"
     assert expand_uk_numbers("2 години ночі") == "дві години ночі"
-    assert expand_uk_numbers("відстань 1.5 км") == "відстань півтора км"
+    assert expand_uk_numbers("відстань 1.5 км") == "відстань півтора кілометра"
 
 
 def test_versions_stay_spoken_digits() -> None:
@@ -122,7 +122,7 @@ def test_dotted_clock_takes_case_from_preposition() -> None:
 def test_dotted_decimal_with_unit_is_not_a_clock() -> None:
     assert expand_uk_numbers("до 12.50 відсотка") == "до дванадцять цілих п'ятдесят сотих відсотка"
     assert expand_uk_numbers("з 13.2 години") == "з тринадцять цілих дві десятих години"
-    assert expand_uk_numbers("відстань 1.5 км") == "відстань півтора км"
+    assert expand_uk_numbers("відстань 1.5 км") == "відстань півтора кілометра"
 
 
 def test_hyphenated_phone_keeps_leading_zeros() -> None:
@@ -554,3 +554,43 @@ def test_callsign_with_a_capital_is_no_compound() -> None:
     assert (
         expand_uk_numbers("розвідгрупа 429-Альфа") == "розвідгрупа чотириста двадцять дев'ять-Альфа"
     )
+
+
+def test_unit_abbreviation_is_written_out_in_the_form_the_number_asks_for() -> None:
+    assert expand_uk_numbers("котушкові формати: 2 мм, 8 мм, 12 мм.") == (
+        "котушкові формати: два міліметри, вісім міліметрів, дванадцять міліметрів."
+    )
+    assert expand_uk_numbers("Тут 60 кг.") == "Тут шістдесят кілограмів."
+    assert expand_uk_numbers("понад 200 кГц") == "понад двісті кілогерців"
+    assert expand_uk_numbers("Вікно 24 год збанкрутувало.") == (
+        "Вікно двадцять чотири години збанкрутувало."
+    )
+    assert expand_uk_numbers("зі швидкістю 35 км/год.") == (
+        "зі швидкістю тридцять п'ять кілометрів на годину."
+    )
+    assert expand_uk_numbers("за 10 км на південь") == "за десять кілометрів на південь"
+    assert expand_uk_numbers("понад 1200 м у найглибшому місці") == (
+        "понад тисячу двісті метрів у найглибшому місці"
+    )
+
+
+def test_unit_abbreviation_after_a_fraction_and_a_preposition() -> None:
+    assert expand_uk_numbers("кулі калібру 4,46 мм.") == (
+        "кулі калібру чотири цілих сорок шість сотих міліметра."
+    )
+    assert (
+        expand_uk_numbers("вхід у мене на 4.5 мм.")
+        == "вхід у мене на чотири з половиною міліметри."
+    )
+    assert expand_uk_numbers("зростом близько 173 см") == (
+        "зростом близько ста сімдесяти трьох сантиметрів"
+    )
+    # Joined by a hyphen the unit describes the noun, and no preposition reaches the number.
+    assert expand_uk_numbers("до 9-мм пістолета") == "до дев'ять міліметрів пістолета"
+
+
+def test_degree_sign_with_a_scale() -> None:
+    assert expand_uk_numbers("температура впала до -20°C.") == (
+        "температура впала до мінус двадцяти градусів Цельсія."
+    )
+    assert expand_uk_numbers("зараз 5°") == "зараз п'ять градусів"
