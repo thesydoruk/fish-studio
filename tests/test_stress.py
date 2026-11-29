@@ -1094,3 +1094,10 @@ def test_khuia_khera_khrina_after_ni_and_do() -> None:
     assert r("Цей бісів парк. Пилових бісів і досі повно.") == (
         "Цей бі́сів парк. Пилових бісі́в і досі повно."
     )
+
+
+def test_yaka_after_the_word_yak_is_the_pronoun() -> None:
+    # «як» is nearly always the conjunction; only the animal's own things point to the yak.
+    kept = "Он як? Яка́ великодушність. Як яка́ халепа."
+    assert _reaccent_context_homonyms(kept) == kept
+    assert _reaccent_context_homonyms("Роги яка стирчать.") == "Роги я́ка стирчать."
