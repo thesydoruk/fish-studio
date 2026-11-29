@@ -407,10 +407,15 @@ of request texts; `scripts/diff_text_prep.py` compares two such runs and lists
 every word that came out differently, grouped by the kind of change:
 
 ```bash
-python scripts/audit_text_prep.py lines.jsonl before.jsonl.gz   # on the old code
-python scripts/audit_text_prep.py lines.jsonl after.jsonl.gz    # on the new code
+python scripts/audit_text_prep.py lines.jsonl before.jsonl.gz --parses parses.jsonl.gz   # old code
+python scripts/audit_text_prep.py lines.jsonl after.jsonl.gz --parses parses.jsonl.gz    # new code
 python scripts/diff_text_prep.py before.jsonl.gz after.jsonl.gz --out report/
 ```
+
+`--parses` keeps Stanza's parse of every line by its id. Stanza is the cost of a
+run and gains nothing past ten processes (about 200 lines a second), but a parse
+depends on the text alone: the first run fills the file, and every later run
+parses only the lines whose text has changed and uses every CPU thread.
 
 ### Monitoring a run
 
