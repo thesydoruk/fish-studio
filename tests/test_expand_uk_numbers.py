@@ -751,3 +751,35 @@ def test_numbers_inside_a_spoken_code_are_not_a_range() -> None:
     )
     assert expand_uk_numbers("розіграти дабл-плей 4-6-3") == "розіграти дабл-плей чотири шість три"
     assert expand_uk_numbers("10-15") == "десять — п'ятнадцять"
+
+
+def test_roman_numeral_after_a_name_is_a_number() -> None:
+    assert expand_uk_numbers("взяти курс на Шозу II.") == "взяти курс на Шозу два."
+    assert expand_uk_numbers("ПІП-БОЙ 3000 МАРК IV!") == "ПІП-БОЙ три тисячі МАРК чотири!"
+    assert expand_uk_numbers("Фаза II: Знаряддя вбивства.") == "Фаза два: Знаряддя вбивства."
+    assert expand_uk_numbers("розділ XIV, стаття 7c.") == "розділ чотирнадцять, стаття сім це."
+    assert expand_uk_numbers("станція на Каріни III-a.") == "станція на Каріни три а."
+    # One letter is a number only after a name.
+    assert expand_uk_numbers("на орбіті Тау Кита V.") == "на орбіті Тау Кита п'ять."
+
+
+def test_roman_century_is_an_ordinal() -> None:
+    assert expand_uk_numbers("середина XXI століття?") == "середина двадцять першого століття?"
+    assert expand_uk_numbers("як було заведено в V столітті.") == (
+        "як було заведено в п'ятому столітті."
+    )
+    assert expand_uk_numbers("у II-му столітті") == "у другому столітті"
+
+
+def test_letters_that_only_look_like_roman_numerals() -> None:
+    for text in (
+        "прикрасимо її під радіо W.I.V.S.!",
+        "Він керував програмою F.E.V.",
+        "Точка X суперечила б свідченням жінки",
+        "логотип у формі літери V -- але",
+        "U як Ультра, V як Вектор",
+        "I bless the rains down in Africa.",
+        "вежу вінчає X-подібний хрест",
+        "Х-хто там?",
+    ):
+        assert expand_uk_numbers(text) == text

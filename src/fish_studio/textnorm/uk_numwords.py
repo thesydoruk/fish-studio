@@ -632,6 +632,18 @@ def letter_name(letter: str) -> str:
     return _LETTER_NAMES.get(letter.casefold(), letter)
 
 
+_ROMAN_DIGITS = {"I": 1, "V": 5, "X": 10}
+
+
+def roman_value(numeral: str) -> int:
+    """Value of a Roman numeral written with I, V and X: ``XIV`` → 14."""
+    total = 0
+    for letter, following in zip(numeral, numeral[1:] + " ", strict=True):
+        value = _ROMAN_DIGITS[letter]
+        total += -value if _ROMAN_DIGITS.get(following, 0) > value else value
+    return total
+
+
 def clock_minutes(n: int) -> str:
     """Minutes for HH:MM — ``04`` → ``нуль чотири``, ``35`` → ``тридцять п'ять``."""
     if n < 10:

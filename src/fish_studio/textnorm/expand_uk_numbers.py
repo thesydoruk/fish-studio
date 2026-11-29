@@ -20,6 +20,7 @@ from fish_studio.textnorm.uk_numwords import (
     letter_name,
     ordinal,
     phone_words,
+    roman_value,
     version_words,
     year_words,
 )
@@ -66,6 +67,46 @@ def _spell_out_digit_strings(text: str) -> str:
         return digits if amount else digit_words(digits)
 
     return _LONG_DIGITS_RE.sub(long, _DIGIT_GROUPS_RE.sub(groups, text))
+
+
+# Roman numerals written with I, V and X. Two letters and more are a number wherever they
+# stand. One letter is a number before «століття», and I or V also after a name
+# («Радовід V», «Кассіопея I»); X alone is the letter.
+_ROMAN_RE = re.compile(
+    r"(?<![\w.'’‑-])(?P<roman>(?=[IVX])X{0,3}(?:IX|IV|V?I{0,3}))(?![\w'’])(?!\.\w)"
+    r"(?P<suffix>[-‑][A-Za-z](?![\w'’‑-]))?"
+)
+_CENTURY_AFTER_RE = re.compile(r"\s+століт")
+_ORDINAL_TAIL_RE = re.compile(
+    r"[-‑](?:[тшгм]?(?:ого|ому|ими|им|ий|ої|ою|ій)|го|му|ту|шу|гу|ті|й|я|е|є|а|х|м)(?![^\W\d_])"
+)
+
+
+def _roman_words(match: re.Match[str]) -> str:
+    numeral = match.group("roman")
+    after = match.string[match.end("roman") :]
+    century = _CENTURY_AFTER_RE.match(after)
+    joined = after[:1] in ("-", "‑") and after[1:2].isalnum()
+    if len(numeral) == 1 and not century:
+        name = _word_before(match)
+        named = len(name) >= 3 and name[0].isupper() and not name[0].isascii()
+        if numeral == "X" or not named or (joined and not match.group("suffix")):
+            return match.group(0)
+    value = roman_value(numeral)
+    if century or _ORDINAL_TAIL_RE.match(after):
+        # «XXI століття», «II-го»: the rules for digits know the ending and the case.
+        return str(value)
+    if match.group("suffix"):
+        return f"{cardinal(value)} {letter_name(match.group('suffix')[1])}"
+    if joined:
+        return match.group(0)
+    return cardinal(value)
+
+
+def _spell_out_roman(text: str) -> str:
+    if not ("I" in text or "V" in text or "X" in text):
+        return text
+    return _ROMAN_RE.sub(_roman_words, text)
 
 
 # «20.000 напоїв»: three digits after the dot and a noun after them is a count.
@@ -119,7 +160,10 @@ def expand_uk_numbers(text: str, *, noun_genders: NounGenders | None = None) -> 
     and returns the feminine and neuter nouns by offset. Without it «один» and
     «два» stay masculine except before the units the rules know themselves.
     """
-    if not text or not any(ch.isdigit() for ch in text):
+    if not text:
+        return text
+    text = _spell_out_roman(text)
+    if not any(ch.isdigit() for ch in text):
         return text
 
     text = _spell_out_digit_strings(text)
