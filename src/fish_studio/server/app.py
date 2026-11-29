@@ -250,6 +250,34 @@ def create_app(settings: ServerSettings) -> FastAPI:
             headers=synthesis_response_headers(result),
         )
 
+    @app.post("/v1/similarity")
+    async def similarity_multipart(
+        audio: Annotated[UploadFile, File()],
+        speaker_wav: Annotated[list[UploadFile], File()],
+    ) -> JSONResponse:
+        """Clone similarity of ``audio`` against ``speaker_wav`` clips, on the same scale
+        as the X-Voice-Similarity header a synthesis returns. Lets a caller score takes
+        made while the gate was off."""
+        if not speaker_wav:
+            raise HTTPException(status_code=400, detail="at least one speaker_wav is required")
+        paths: list[Path] = []
+        try:
+            paths = await _save_uploads(
+                [audio, *speaker_wav],
+                max_upload_bytes=settings.max_upload_bytes,
+            )
+            similarity = await asyncio.to_thread(manager.voice_similarity, paths[0], paths[1:])
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        except Exception as exc:
+            raise HTTPException(status_code=500, detail=f"similarity failed: {exc}") from exc
+        finally:
+            for path in paths:
+                path.unlink(missing_ok=True)
+        return JSONResponse(
+            {"voice_similarity": None if similarity is None else round(float(similarity), 3)}
+        )
+
     @app.post("/v1/synthesize/json")
     async def synthesize_json(body: JsonSynthesisRequest) -> Response:
         lang = _default_language(settings, body.language)

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import threading
+from pathlib import Path
 from typing import Any
 
 from fish_studio.runtime.vllm_health import check_vllm_http
@@ -54,6 +55,10 @@ class EngineManager:
             "fish_speech": "Fish Audio Research License",
         }
         return data
+
+    def voice_similarity(self, take: Path, references: list[Path]) -> float | None:
+        """Score a take against references without touching the engine."""
+        return self._proxy.voice_similarity(take, references)
 
     def health(self) -> dict[str, Any]:
         try:

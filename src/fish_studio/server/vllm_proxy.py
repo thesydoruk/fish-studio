@@ -92,6 +92,25 @@ class VllmFishProxy:
             self._client.close()
             self._client = None
 
+    def voice_similarity(self, take: Path, references: list[Path]) -> float | None:
+        """Clone similarity of ``take`` against ``references``, scored exactly like a
+        synthesis take: references concatenated into one prompt, ECAPA cosine on CPU.
+        None when the voice gate is off (no speechbrain) or a clip is too short."""
+        if not references:
+            raise ValueError("at least one reference is required")
+        combined = concat_reference_audio(references) if len(references) > 1 else None
+        clone = combined if combined is not None else references[0]
+        try:
+            ref_wav, ref_rate = load_reference_audio(clone)
+            ref_embedding = self._voice.embed(ref_wav, ref_rate)
+            if ref_embedding is None:
+                return None
+            audio, rate = load_reference_audio(take)
+            return self._voice.similarity(audio, rate, ref_embedding)
+        finally:
+            if combined is not None:
+                combined.unlink(missing_ok=True)
+
     def synthesize(
         self,
         *,
