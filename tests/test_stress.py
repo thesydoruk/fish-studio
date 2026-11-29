@@ -753,3 +753,21 @@ def test_lexicon_file_has_no_shadowed_or_one_syllable_entries() -> None:
         seen[key] = number
         plain = strip_stress_marks(target or source)
         assert "-" in plain or sum(ch in vowels for ch in plain) > 1, f"line {number}: {plain}"
+
+
+def test_apostrophe_is_restored_only_where_the_dictionary_confirms_it() -> None:
+    # «вюрм» is a word of its own; the old pattern made it «в'юрм».
+    assert normalize_uk_text("Старий вюрм їсть мясо.") == "Старий вюрм їсть м'ясо."
+    assert normalize_uk_text("розмальовка з вюрмами") == "розмальовка з вюрмами"
+
+
+def test_restored_apostrophe_keeps_the_capitals_of_the_word() -> None:
+    assert normalize_uk_text("Мясо. Пять. Вязень.") == "М'ясо. П'ять. В'язень."
+    assert normalize_uk_text("МЯСО") == "М'ЯСО"
+
+
+def test_spacing_acute_is_a_stress_mark_only_after_a_ukrainian_vowel() -> None:
+    acute = chr(0xB4)
+    assert normalize_uk_text(f"L{acute}Insulinde") == "L'Insulinde"
+    assert normalize_uk_text(f"п{acute}ять") == "п'ять"
+    assert normalize_uk_text(f"ліхта{acute}рик") == f"ліхта{COMBINING_ACUTE}рик"

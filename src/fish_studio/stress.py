@@ -26,26 +26,13 @@ COMBINING_ACUTE = "\u0301"
 _LOGGER = logging.getLogger(__name__)
 
 
-def _preserve_case(template: str, replacement: str) -> str:
-    """Copy capitalisation from ``template`` onto ``replacement`` (keeps ')."""
-    if template.isupper():
-        return "".join(ch.upper() if ch.isalpha() else ch for ch in replacement)
-    if template[:1].isupper():
-        chars: list[str] = []
-        uppercased = False
-        for ch in replacement:
-            if ch.isalpha() and not uppercased:
-                chars.append(ch.upper())
-                uppercased = True
-            else:
-                chars.append(ch)
-        return "".join(chars)
-    return replacement
-
+_UK_VOWELS = "аеєиіїоуюяАЕЄИІЇОУЮЯ"
 
 # ASR / book OCR often drops the Ukrainian apostrophe before jotated vowels.
-# Pattern group(1) is the head used for capitalisation; replacement is the
-# corrected head (apostrophe included). Order: longer / more specific first.
+# The pattern finds the spot at the start of a word; the replacement is the
+# matched text with the apostrophe in place. A match is only a candidate: the
+# repair is kept when the dictionary knows the repaired word and not the
+# written one (see _restore_apostrophes). Order: longer / more specific first.
 _APOSTROPHE_FIXES: tuple[tuple[re.Pattern[str], str], ...] = tuple(
     (re.compile(pat, re.IGNORECASE), repl)
     for pat, repl in (
@@ -187,16 +174,11 @@ def normalize_uk_text(text: str) -> str:
         return text
     for ch in _APOSTROPHE_CHARS:
         text = text.replace(ch, "'")
-    # Spacing acute after a letter is a mistaken stress mark; elsewhere, apostrophe.
-    text = re.sub(r"(?<=[А-Яа-яІіЇїЄєҐґA-Za-z])\u00b4", COMBINING_ACUTE, text)
+    # Spacing acute after a Ukrainian vowel is a mistaken stress mark; anywhere
+    # else (п´ять, L´Insulinde) it stands for an apostrophe.
+    text = re.sub(rf"(?<=[{_UK_VOWELS}])\u00b4", COMBINING_ACUTE, text)
     text = text.replace("\u00b4", "'")
-    for pattern, repl in _APOSTROPHE_FIXES:
-
-        def _sub(match: re.Match[str], *, _repl: str = repl) -> str:
-            return _preserve_case(match.group(1), _repl)
-
-        text = pattern.sub(_sub, text)
-    return text
+    return _restore_apostrophes(text)
 
 
 @lru_cache(maxsize=1)
@@ -229,6 +211,38 @@ def _dictionary_values(trie, word: str, *, proper: bool = False):
         if candidate in trie:
             return trie[candidate]
     return None
+
+
+_WORD_TAIL_RE = re.compile(r"[А-Яа-яІіЇїЄєҐґ'\u0301]*")
+
+
+def _restore_apostrophes(text: str) -> str:
+    """Put back a dropped apostrophe where the dictionary confirms the word.
+
+    Spelling alone cannot tell «пять» (п'ять) from a word that really has no
+    apostrophe: the same patterns turned «вюрм» into «в'юрм». The repair is kept
+    only when the written word is unknown to the dictionary and the repaired
+    one is known.
+    """
+    trie = _stress_dictionary()
+    if trie is None:
+        return text
+
+    def known(word: str) -> bool:
+        return _dictionary_values(trie, strip_stress_marks(word)) is not None
+
+    for pattern, repl in _APOSTROPHE_FIXES:
+
+        def _sub(match: re.Match[str], *, _at: int = repl.index("'")) -> str:
+            found = match.group(0)
+            tail = _WORD_TAIL_RE.match(match.string, match.end()).group(0)
+            fixed = found[:_at] + "'" + found[_at:]
+            if known(found + tail) or not known(fixed + tail):
+                return found
+            return fixed
+
+        text = pattern.sub(_sub, text)
+    return text
 
 
 def _casefold_key(word: str) -> str:
