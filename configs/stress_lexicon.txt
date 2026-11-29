@@ -2904,3 +2904,22 @@
 стерво́зна
 стерво́зних
 мерзе́нніше
+
+# Two-way words whose other reading does not occur in dialogue, or is not a word at all:
+# the dictionary lists «шля́ху», «о́знаки», «пере́хресті», «відьма́ка», «доходи́ли» beside the
+# usual form, and the stress pass picked them (review of 2026-11-30, 903 forms in the corpus).
+шляху́
+озна́ки
+перехре́сті
+відьмака́
+дохо́дили
+туго́ю
+леге́ні
+ми́ттю
+мети́
+со́рок
+бу́ти
+яка́
+беру́
+прийшла́
+ха́ба

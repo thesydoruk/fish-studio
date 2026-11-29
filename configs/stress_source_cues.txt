@@ -12,10 +12,108 @@
 # cues of exactly one of its readings; cues of both, or of none, leave the mark the
 # stress pass put. A reading without a line here is never chosen by this table.
 #
-# Every entry is measured on the corpus of game dialogue before it is added.
+# Every entry was measured on the corpus of game dialogue before it was added: what it
+# changes was read line by line. Left out on purpose, because their changes were wrong
+# too often: pairs told apart only by number (землі, війни, жінки, голови, брехні, баби —
+# an English plural is often a Ukrainian singular and the other way round), «саме»,
+# «сама», «самі», «нічого», «добра», «дурні», «прислухатися».
 
 # робот / робота
 ро́бот{а,і,и,ам,ами,ах} : robot* bot bots sentrybot* eyebot*
 # «в роботу», «таку роботу» is the accusative of «робота», never the dative of «робот».
 ро́боту : robot* bot bots ! в у на про за через таку цю ту мою твою свою нашу вашу їхню всю усю
 робо́т{а,у,і,и,ам,ами,ах} : work* job jobs task tasks busy labor labour
+
+# замок: castle / lock
+за́м{ок,ком,ки,ку,ків,ками,ках} : castle* fortress* stronghold* citadel* palace*
+замо́к замко́м замки́ замку́ замкі́в замка́ми замка́х : lock* unlock* padlock* bobby_pin bobby_pins
+
+# дорога: road / dear, expensive
+доро́га : road way journey path trip route
+дорога́ : dear expensive costly pricey precious beloved
+доро́гу : road way make_way path route
+дорогу́ : dear expensive costly pricey precious valuable cherished
+доро́гою : on_the_way along_the_way road route path
+дорого́ю : dear expensive precious price cost
+
+# образа (insult, grudge) / образ (image, character)
+обра́зу : grudge grudges insult insulting affront offense offence offended resentment
+о́бразу : character image persona
+обра́зи : insults insult insulted grudges grudge offence offense affront resentment
+о́брази : images pictures visions
+
+# плакати: to cry / posters; плачу: I pay / I cry
+пла́кати : cry crying weep weeping sob
+плака́ти : poster posters placard placards
+плачу́ : pay paying pays taxes
+пла́чу : cry crying weep weeping sob
+
+# Other pairs of different words
+бра́ти : take taking
+брати́ : brothers brethren siblings
+му́зики : music
+музи́ки : musicians minstrels fiddlers
+ста́вки : stakes bets wagers betting odds
+ставки́ : ponds pond
+ста́вку : bet wager stake
+ставку́ : pond
+сім'я́ : family
+сі́м'я : semen seed
+жила́ : lived living
+жи́ла : vein lode seam ore
+бі́лка : squirrel
+білка́ : protein
+о́піки : burns burn scald*
+опі́ки : custody guardianship ward
+ду́хи : spirits ghosts
+духи́ : perfume scent fragrance cologne
+ба́ли : scores score points
+бали́ : balls banquets
+па́нно : miss m'lady lady
+панно́ : panel mural tapestry
+пі́вдня : south southern
+півдня́ : half-day half_a_day half_the_day
+те́пло : warmly warm
+тепло́ : warmth heat
+ма́ла : had supposed_to meant was_to
+мала́ : small little tiny
+ніко́ли : never ever
+ні́коли : don't_have_time no_time got_no_time too_busy busy
+го́ри : mountains
+# «бачив гори трупів», «у гори» are the mountains whatever else the line says.
+гори́ : burn burning ! бачив бачила бачу ці ті в у на за через високі
+ви́граєш : you_win you'll_win if_you_win can_win
+виграє́ш : you're_winning you_keep_winning you_always_win
+
+# A verb form against a noun, an adverb against a noun
+повтори́ : say_again repeat repeat_it say_that_again say_it_again come_again
+повто́ри : reruns replays
+напряму́ : directly direct straight firsthand head-on
+на́пряму : direction course heading
+гурто́м : together as_one in_bulk wholesale all_at_once
+
+# Names of the games that coincide with a common word
+ко́рі ко́ру : cora
+корі́ кору́ : cortex bark crust
+
+# Forms of one word where the original's number or sense is a safe guide
+сло́ва : a_word not_a_word that_word your_word free_speech
+слова́ : words
+мі́сця : place room space storage capacity
+ті́ла : no_body
+тіла́ : bodies corpses
+ди́ва : why_would why_the_hell what_makes_you_think
+дива́ : wonders miracles marvels
+су́дна : vessel vessel's ship
+судна́ : vessels ships freighters
+бочки́ : barrels kegs casks
+ка́рги : crones hags
+карги́ : crone hag
+багна́ : mud muck bog bog's swamp
+ба́гна : swamps bogs marshes
+ли́ха : distress harm trouble damage havoc
+
+# сам (himself, itself, alone): «того самого», «тим самим» is the other word, самий
+само́го : himself itself herself myself yourself alone ! того цього такого одного
+сами́м : himself itself herself myself yourself ourselves themselves yourselves alone ! тим цим таким одним
+само́му : himself itself herself myself yourself alone ! тому цьому такому одному
