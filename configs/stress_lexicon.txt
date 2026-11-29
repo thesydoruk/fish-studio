@@ -3,6 +3,8 @@
 # Applied after dictionary/Stanza; wins on whole-word match.
 # Hyphenated words also match each stem (не́будь covers коли-небудь, хто-небудь).
 #
+# One line per word, and no one-syllable words: there the stress has nowhere to go.
+#
 # Only words with one reading we actually want. Heteronyms that can flip
 # (бути, того, заклад, будь-кого, тома, гуля) stay out — skip or Stanza feats.
 
@@ -16,7 +18,6 @@
 
 # Hyphen stems and fixed compounds
 не́будь
-ре́шт
 давни́м
 соціа́л
 віч-на́-віч
@@ -28,7 +29,6 @@
 фа́та-морга́на
 
 # Audiobook / game names
-ра́льф
 ра́льфа
 ра́льфе
 ра́льфу
@@ -73,13 +73,7 @@
 ше́рпім
 фро́бі
 ве́лса
-мо́рт
 мо́рта
-ма́рпл
-те́сс
-па́йн
-дже́к
-джи́м
 се́ндерс
 се́ндерсу
 ре́ндолф
@@ -264,12 +258,10 @@
 херню́
 херні́
 фігня́
-нахе́р
 наху́й
 наху́я
 поху́й
 похе́р
-ху́й
 ху́я
 ху́ю
 ху́єм
@@ -284,8 +276,6 @@
 пизди́
 пизде́ць
 пізде́ць
-бля́дь
-бля́ть
 їба́ти
 їба́ний
 їба́на
@@ -304,8 +294,6 @@
 підара́
 гандо́н
 гандо́на
-чмо́
-ло́х
 ло́ха
 жо́па
 жо́пу
@@ -518,10 +506,8 @@
 за́ходах
 
 # Hyphen stems the dictionary marks on only one side
-кво́
 ста́тус-кво́
 тому́-то
-джа́з
 се́рцево
 причи́нно
 контро́льно

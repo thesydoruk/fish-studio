@@ -300,7 +300,8 @@ def test_lexicon_file_marks_unambiguous_words() -> None:
         "Ральф сказав йому про Емоджин. Стіна стоїть на заході. Не хочу бути стукачем. Все скінчено. Активуйте їх. Система має працювати. Я рятував усіх. Відтоді я присягнув.",
         StressConfig(enabled=True, lexicon_path=str(_LEXICON), disambiguation="dictionary"),
     )
-    assert f"Ра{COMBINING_ACUTE}льф" in marked
+    # One syllable: nothing to mark, and the lexicon no longer tries.
+    assert "Ральф" in marked
     assert f"йому{COMBINING_ACUTE}" in marked
     assert f"Е{COMBINING_ACUTE}моджин" in marked
     assert f"Стіна{COMBINING_ACUTE}" in marked
@@ -735,3 +736,20 @@ def test_lexicon_keeps_capitals_inside_a_name() -> None:
     assert f"Волт-Те{COMBINING_ACUTE}к" in marked
     assert f"Ді{COMBINING_ACUTE}МА" in marked
     assert f"Фар-Га{COMBINING_ACUTE}рбор" in marked
+
+
+def test_lexicon_file_has_no_shadowed_or_one_syllable_entries() -> None:
+    # A later line for the same word silently wins, and a word with one vowel
+    # has nowhere to move its stress: the dictionary never marks those.
+    vowels = set("аеєиіїоуюяАЕЄИІЇОУЮЯ")
+    seen: dict[str, int] = {}
+    for number, raw in enumerate(_LEXICON.read_text(encoding="utf-8").splitlines(), start=1):
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        source, _, target = line.partition("\t")
+        key = strip_stress_marks(source).casefold()
+        assert key not in seen, f"line {number} repeats line {seen[key]}"
+        seen[key] = number
+        plain = strip_stress_marks(target or source)
+        assert "-" in plain or sum(ch in vowels for ch in plain) > 1, f"line {number}: {plain}"
