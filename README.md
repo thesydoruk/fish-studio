@@ -394,6 +394,11 @@ in-place backfill step:
 `STRESS_DISAMBIGUATION=stanza` resolves them from context (~500 MB Stanza
 models, forced onto CPU via `STRESS_PREFER_CPU` so the TTS GPU stays free).
 
+A capitalised word is looked up as the common word first: «Мені» that opens a
+sentence is the pronoun, not the place name the dictionary also lists. It is
+read as a name only when Stanza tags it a proper noun (without Stanza: when it
+stands inside a sentence), which keeps «Київ» and «Бостон» on their own rows.
+
 Measure a change to marking or number expansion on real lines before serving
 it. `scripts/audit_text_prep.py` runs the server's own preparation over a JSONL
 of request texts; `scripts/diff_text_prep.py` compares two such runs and lists

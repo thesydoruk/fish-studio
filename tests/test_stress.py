@@ -9,8 +9,12 @@ import pytest
 from fish_studio.config import StressConfig
 from fish_studio.stress import (
     COMBINING_ACUTE,
+    _dictionary_values,
+    _is_name,
+    _letter_core,
     _load_lexicon,
     _preferred_homonym_accent,
+    _stress_dictionary,
     apply_lexicon,
     apply_stress_marks,
     has_stress_marks,
@@ -638,3 +642,83 @@ def test_apostrophe_fix_enables_dictionary_mark() -> None:
     broken = apply_stress_marks("Памятаєте той столик?")
     assert "Пам'" in broken or "Пам'" in normalize_uk_text("Памятаєте")
     assert has_stress_marks(broken)
+
+
+def _stanza_or_skip() -> None:
+    stanza = pytest.importorskip("stanza")
+    try:
+        stanza.Pipeline(
+            "uk",
+            processors="tokenize,pos,mwt",
+            download_method=stanza.pipeline.core.DownloadMethod.REUSE_RESOURCES,
+        )
+    except Exception:
+        pytest.skip("Ukrainian Stanza models are not available")
+
+
+def test_sentence_opening_word_takes_the_common_reading() -> None:
+    # The dictionary also lists Мені, Тобі, Мене and Або as proper nouns stressed
+    # on the first syllable, and the library took that row for any capital letter.
+    marked = apply_stress_marks(
+        "Мені це не подобається. Тобі теж. Мене не питали. Або ні. [sigh] Мені соромно."
+    )
+    assert marked.count(f"Мені{COMBINING_ACUTE}") == 2
+    assert f"Тобі{COMBINING_ACUTE}" in marked
+    assert f"Мене{COMBINING_ACUTE}" in marked
+    assert f"Або{COMBINING_ACUTE}" in marked
+    assert f"Ме{COMBINING_ACUTE}н" not in marked
+
+
+def test_capital_inside_a_sentence_stays_a_proper_noun() -> None:
+    # Lowercase «київ» is the genitive plural of «кий», stressed on the ї.
+    marked = apply_stress_marks("Завтра ми їдемо у Київ.")
+    assert f"Ки{COMBINING_ACUTE}їв" in marked
+
+
+def test_lookup_takes_the_lowercase_row_unless_the_word_is_a_name() -> None:
+    trie = _stress_dictionary()
+    assert trie["Мені"] != trie["мені"]
+    assert _dictionary_values(trie, "Мені") == trie["мені"]
+    assert _dictionary_values(trie, "Мені", proper=True) == trie["Мені"]
+    assert _dictionary_values(trie, "МЕНІ", proper=True) == trie["мені"]
+    assert _dictionary_values(trie, "Щщщ") is None
+
+
+def test_stanza_decides_what_is_a_name_and_position_does_without_it() -> None:
+    assert _is_name({"upos": "PROPN"}, "Київ стоїть.", 0)
+    assert not _is_name({"upos": "ADJ"}, "Це Багряний флот.", 4)
+    assert not _is_name({}, "Мені треба йти.", 0)
+    assert not _is_name({}, 'Він каже: "Мені треба йти".', 11)
+    assert not _is_name({}, "[sigh] Мені треба йти.", 7)
+    assert _is_name({}, "Завтра ми їдемо у Київ.", 18)
+
+
+def test_letter_core_drops_punctuation_stuck_to_the_word() -> None:
+    assert _letter_core("Гаразд..") == (0, "Гаразд")
+    assert _letter_core("'пані'") == (1, "пані")
+    assert _letter_core("м'яч") == (0, "м'яч")
+    assert _letter_core("...") == (0, "")
+
+
+def test_stanza_marks_words_with_punctuation_stuck_to_them() -> None:
+    _stanza_or_skip()
+    marked = apply_stress_marks(
+        "Він сказав 'пані' і пішов. Гаразд.. Вибач..", disambiguation="stanza", lexicon={}
+    )
+    assert f"'па{COMBINING_ACUTE}ні'" in marked
+    assert f"Гара{COMBINING_ACUTE}зд.." in marked
+    assert f"Ви{COMBINING_ACUTE}бач.." in marked
+
+
+def test_stanza_reads_capitalised_common_words_as_common_words() -> None:
+    _stanza_or_skip()
+    marked = apply_stress_marks(
+        "Чому ти мовчиш? Уже пізно. Багряний флот напав на Новий Гомстед. Він поїхав у Київ.",
+        disambiguation="stanza",
+        lexicon={},
+    )
+    assert f"Чому{COMBINING_ACUTE}" in marked
+    assert f"Уже{COMBINING_ACUTE}" in marked
+    assert f"Багря{COMBINING_ACUTE}ний" in marked
+    assert f"Нови{COMBINING_ACUTE}й" in marked
+    assert f"Ки{COMBINING_ACUTE}їв" in marked

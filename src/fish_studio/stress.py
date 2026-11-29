@@ -81,7 +81,6 @@ _WORD_RE = re.compile(
 )
 
 _cpu_stanza_patched = False
-_homonym_patch_installed = False
 
 # When the dictionary lists two accents and skip would leave the word bare,
 # pick the reading that matches Stanza features. No match → still skip, so a
@@ -198,6 +197,38 @@ def normalize_uk_text(text: str) -> str:
 
         text = pattern.sub(_sub, text)
     return text
+
+
+@lru_cache(maxsize=1)
+def _stress_dictionary():
+    """The stress dictionary of ukrainian-word-stress, or None without the package."""
+    try:
+        from ukrainian_word_stress.stressify_ import _load_dictionary
+    except ImportError:
+        return None
+    return _load_dictionary()
+
+
+def _dictionary_values(trie, word: str, *, proper: bool = False):
+    """Dictionary record for ``word``, the lowercase row first.
+
+    The library looks the token up as written before trying other cases, so a
+    capitalised word takes the row of a proper noun whenever one exists: the
+    first word of «Мені треба йти» became the place name Ме́ні, «Тобі» То́бі,
+    «Чому» Чо́му. A capital letter says where the sentence starts far more often
+    than it names something, so the common word is tried first. ``proper`` puts
+    the row as written first again, for a token known to be a name: «Київ» must
+    not become the genitive of «кий», nor «Бостон» the cloth.
+    """
+    order = (word, word.lower()) if proper else (word.lower(), word)
+    seen: set[str] = set()
+    for candidate in (*order, word.title(), word.capitalize()):
+        if candidate in seen:
+            continue
+        seen.add(candidate)
+        if candidate in trie:
+            return trie[candidate]
+    return None
 
 
 def _casefold_key(word: str) -> str:
@@ -340,51 +371,76 @@ def _preferred_homonym_accent(parse: dict) -> int | None:
     return None
 
 
-def _install_homonym_disambiguation() -> None:
-    """Prefer the Stanza-tagged reading even if skip or a unique dict match
-    already picked the other accent (e.g. genderless past-plural rows).
+def _letter_core(token: str) -> tuple[int, str]:
+    """``token`` without the non-letters around it, and where the rest starts.
 
-    ``on_ambiguity=all`` is not enough: once Stanza tags uniquely match one
-    dictionary row, the library returns that row and never collects the
-    other accents. Read the raw trie record instead.
+    Stanza keeps some punctuation on the word: «Гаразд..» and «'пані'» arrive as
+    one token each, and no dictionary row is spelled that way.
     """
-    global _homonym_patch_installed
-    if _homonym_patch_installed:
-        return
+    letters = [index for index, ch in enumerate(token) if ch.isalpha()]
+    if not letters:
+        return 0, ""
+    return letters[0], token[letters[0] : letters[-1] + 1]
 
-    import ukrainian_word_stress.stressify_ as stressify_mod
 
-    original = stressify_mod._accent_positions_from_values
-    skip = getattr(stressify_mod.OnAmbiguity, "Skip", "skip")
+_SENTENCE_END = frozenset(".!?…:]")
+_OPENING = " \t\r\n\"'«“„(—–-"
 
-    def _accent_positions_from_values(values, parse, on_ambiguity=skip):
-        preferred = _preferred_homonym_accent(parse)
-        text = str(parse.get("text") or "")
-        # Title-case trie rows (Коли) may omit the lowercase homonym's
-        # other accent, so do not require preferred to appear in ``values``.
-        if preferred is not None and 0 < preferred <= len(text):
-            return [preferred]
-        return original(values, parse, on_ambiguity)
 
-    stressify_mod._accent_positions_from_values = _accent_positions_from_values
-    _homonym_patch_installed = True
+def _is_name(parse: dict, text: str, at: int) -> bool:
+    """Whether the capitalised token at ``text[at]`` should be read as a proper noun.
+
+    Stanza says so itself (``upos`` PROPN). Without a parse the position has to
+    do: a capital in the middle of a sentence names something, the one that
+    opens a sentence, or follows a ``[sound tag]``, says nothing.
+    """
+    if "upos" in parse:
+        return parse["upos"] == "PROPN"
+    before = text[:at].rstrip(_OPENING)
+    return bool(before) and before[-1] not in _SENTENCE_END
 
 
 @lru_cache(maxsize=8)
 def _stressifier(on_ambiguity: str, disambiguation: str, prefer_cpu: bool):
     try:
         from ukrainian_word_stress import StressSymbol, Stressifier
+        from ukrainian_word_stress.stressify_ import _accent_positions_from_values
     except ImportError as exc:  # pragma: no cover - depends on the install extras
         raise ImportError(
             "ukrainian-word-stress is required for stress marking. "
             "Install it with: ./run.sh install server"
         ) from exc
 
+    class DialogStressifier(Stressifier):
+        """The library's stressifier with this module's lookup and homonym table."""
+
+        def _stress_word(self, result, start: int, end: int, parse: dict) -> bool:
+            lead, word = _letter_core(parse["text"])
+            if not word:
+                return False
+            proper = word[:1].isupper() and _is_name(parse, result.get_source_text(), start + lead)
+            values = _dictionary_values(self.dict, word, proper=proper)
+            if values is None:
+                return False
+            if word != parse["text"]:
+                parse = {**parse, "text": word}
+            # The Stanza-tagged reading wins even where skip, or a row whose
+            # tags happen to match, would settle on the other accent: once the
+            # tags single out one row the library never looks at the rest.
+            preferred = _preferred_homonym_accent(parse)
+            if preferred is not None and 0 < preferred <= len(word):
+                accents = [preferred]
+            else:
+                accents = _accent_positions_from_values(values, parse, self.on_ambiguity)
+            if accents:
+                at = start + lead
+                result.replace(at, at + len(word), self._apply_accent_positions(word, accents))
+            return True
+
     if disambiguation == "stanza" and prefer_cpu:
         _install_cpu_stanza_pipeline()
-    _install_homonym_disambiguation()
 
-    return Stressifier(
+    return DialogStressifier(
         stress_symbol=StressSymbol.CombiningAcuteAccent,
         on_ambiguity=on_ambiguity,
         disambiguation=disambiguation,
