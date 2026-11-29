@@ -550,6 +550,32 @@ def _stressifier(on_ambiguity: str, disambiguation: str, prefer_cpu: bool):
     )
 
 
+def noun_genders(text: str, config: StressConfig) -> dict[int, str]:
+    """Feminine and neuter nouns of ``text`` as Stanza sees them: start offset → gender.
+
+    Number expansion asks this to tell «дві дівчини» from «два роки». Empty when
+    stress marking is off or runs without Stanza, so the caller falls back to
+    the masculine it always used.
+    """
+    if not config.enabled:
+        return {}
+    stressifier = _stressifier(config.on_ambiguity, config.disambiguation, config.prefer_cpu)
+    nlp = getattr(stressifier, "nlp", None)
+    if nlp is None:
+        return {}
+    found: dict[int, str] = {}
+    for token in nlp(text).iter_tokens():
+        parse = token.to_dict()[0]
+        if parse.get("upos") != "NOUN":
+            continue
+        feats = str(parse.get("feats") or "")
+        if "Gender=Fem" in feats:
+            found[token.start_char] = "fem"
+        elif "Gender=Neut" in feats:
+            found[token.start_char] = "neut"
+    return found
+
+
 # Stanza often tags the rare reading as the common function-word POS.
 _DRINK_BEFORE_KOLI = frozenset(
     {

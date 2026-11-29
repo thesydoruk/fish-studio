@@ -454,3 +454,29 @@ def test_four_digit_hours_in_a_range() -> None:
     assert expand_uk_numbers("з 0600 до 1800 за місцевим часом") == (
         "з шостої нуль нуль до вісімнадцятої нуль нуль за місцевим часом"
     )
+
+
+def test_gender_of_one_and_two_comes_from_the_noun() -> None:
+    def tagged(**genders: str):
+        return lambda text: {text.index(noun): gender for noun, gender in genders.items()}
+
+    assert expand_uk_numbers(
+        "Усього й треба - 2 дівчини й 1 чашка.", noun_genders=tagged(дівчини="fem", чашка="fem")
+    ) == ("Усього й треба - дві дівчини й одна чашка.")
+    assert expand_uk_numbers("розкрив 501 справу", noun_genders=tagged(справу="fem")) == (
+        "розкрив п'ятсот одну справу"
+    )
+    assert expand_uk_numbers("на 1 запитання", noun_genders=tagged(запитання="neut")) == (
+        "на одне запитання"
+    )
+    # Without a tagger, and for a noun it does not mark, the masculine stays.
+    assert expand_uk_numbers("2 дівчини") == "два дівчини"
+    assert expand_uk_numbers("2 кляпи", noun_genders=lambda text: {}) == "два кляпи"
+
+
+def test_units_the_rules_know_need_no_tagger() -> None:
+    assert expand_uk_numbers("2 кришки, 1 кришка, 21 кришка") == (
+        "дві кришки, одна кришка, двадцять одна кришка"
+    )
+    assert expand_uk_numbers("з'явиться через 1 годину.") == "з'явиться через одну годину."
+    assert expand_uk_numbers("стежать 31 годину на добу") == "стежать тридцять одну годину на добу"

@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Mapping
+from contextvars import ContextVar
 from typing import Callable
 
 from fish_studio.textnorm.uk_dialog_number_rules import NumberRule, classify_number_spans
@@ -33,8 +35,35 @@ def should_expand_numbers(language: str | None) -> bool:
 _THOUSANDS_SPACE_RE = re.compile(r"(?<=\d)\s+(?=\d{3}\b)")
 
 
-def expand_uk_numbers(text: str) -> str:
-    """Replace digit spans covered by dialogue rules with Ukrainian words."""
+NounGenders = Callable[[str], Mapping[int, str]]
+"""Text → {start offset of a noun: "fem" | "neut"}; masculine nouns need no entry."""
+
+
+class _GenderLookup:
+    """Asks the tagger once, and only when a number ending in 1 or 2 needs it."""
+
+    def __init__(self, text: str, tagger: NounGenders) -> None:
+        self._text = text
+        self._tagger = tagger
+        self._found: Mapping[int, str] | None = None
+
+    def at(self, offset: int) -> str | None:
+        if self._found is None:
+            self._found = self._tagger(self._text)
+        return self._found.get(offset)
+
+
+# Per call and per thread: the server prepares several requests at once.
+_GENDERS: ContextVar[_GenderLookup | None] = ContextVar("noun_genders", default=None)
+
+
+def expand_uk_numbers(text: str, *, noun_genders: NounGenders | None = None) -> str:
+    """Replace digit spans covered by dialogue rules with Ukrainian words.
+
+    ``noun_genders`` tells «дві дівчини» from «два роки»: it is given the text
+    and returns the feminine and neuter nouns by offset. Without it «один» and
+    «два» stay masculine except before the units the rules know themselves.
+    """
     if not text or not any(ch.isdigit() for ch in text):
         return text
 
@@ -45,13 +74,17 @@ def expand_uk_numbers(text: str) -> str:
     if not hits:
         return text
 
-    pieces: list[str] = []
-    cursor = 0
-    for rule, match in hits:
-        pieces.append(text[cursor : match.start()])
-        pieces.append(_expand_match(rule, match))
-        cursor = match.end()
-    pieces.append(text[cursor:])
+    lookup = _GENDERS.set(_GenderLookup(text, noun_genders) if noun_genders else None)
+    try:
+        pieces: list[str] = []
+        cursor = 0
+        for rule, match in hits:
+            pieces.append(text[cursor : match.start()])
+            pieces.append(_expand_match(rule, match))
+            cursor = match.end()
+        pieces.append(text[cursor:])
+    finally:
+        _GENDERS.reset(lookup)
     return "".join(pieces)
 
 
@@ -338,6 +371,7 @@ _LOOKED_THROUGH = frozenset(
 _CONJUNCTIONS = frozenset({"чи", "або", "і", "й", "та"})
 _NUMBER_BEFORE_RE = re.compile(r"\d[\d.,]*\s*$")
 _WORDS_RE = re.compile(r"[^\W\d_]+")
+_NOUN_AFTER_RE = re.compile(r"\s+([^\W\d_]+)")
 _INSTRUMENTAL_NOUN_ENDINGS = ("ами", "ями", "ьми")
 _INSTRUMENTAL_SINGULAR_ENDINGS = ("ою", "ею", "єю", "ом", "ем", "єм")
 _LOCATIVE_ENDINGS = ("ах", "ях")
@@ -592,7 +626,8 @@ def _expand_percent(match: re.Match[str]) -> str:
 def _expand_caps(match: re.Match[str]) -> str:
     n = int(match.group("num"))
     span = match.group(0)
-    return _replace_first_number(span, cardinal(n, case=_cardinal_case(match)))
+    words = cardinal(n, gender="fem", case=_cardinal_case(match))  # одна кришка, дві кришки
+    return _replace_first_number(span, words)
 
 
 def _expand_vault(match: re.Match[str]) -> str:
@@ -722,8 +757,29 @@ def _expand_year_bare(match: re.Match[str]) -> str:
     return year_words(int(match.group("num")), case="nom")
 
 
+def _noun_after(match: re.Match[str]) -> tuple[int, str]:
+    """Offset and text of the word right after the number, ('' when there is none)."""
+    found = _NOUN_AFTER_RE.match(match.string, match.end("num"))
+    return (found.start(1), found.group(1)) if found else (-1, "")
+
+
+def _gender_and_case(match: re.Match[str]) -> tuple[str, str]:
+    """Gender and case for a number that may end in «один» or «два»."""
+    case = _cardinal_case(match)
+    number = int(match.group("num"))
+    lookup = _GENDERS.get()
+    if lookup is None or number % 10 not in (1, 2) or number % 100 in (11, 12):
+        return "masc", case
+    offset, noun = _noun_after(match)
+    gender = lookup.at(offset) or "masc"
+    if gender == "fem" and case == "nom" and number % 10 == 1 and noun.endswith(("у", "ю")):
+        case = "acc"  # the noun says it: «п'ятсот одну справу»
+    return gender, case
+
+
 def _expand_bare(match: re.Match[str]) -> str:
-    return cardinal(int(match.group("num")), case=_cardinal_case(match))
+    gender, case = _gender_and_case(match)
+    return cardinal(int(match.group("num")), gender=gender, case=case)
 
 
 _HANDLERS: dict[str, Callable[[re.Match[str]], str]] = {
