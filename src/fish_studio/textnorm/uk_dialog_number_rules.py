@@ -76,6 +76,54 @@ _RULES: tuple[NumberRule, ...] = (
         ),
     ),
     NumberRule(
+        id="year_range",
+        description="Two years joined by a dash before роки/років (vintages, reigns).",
+        pattern=re.compile(
+            r"(?i)(?<![\d.,])(?P<a>[12]\d{3})\s*[-–—‑]\s*(?P<num>[12]\d{3})(?=\s+рок(?:и|ів)\b)"
+        ),
+        expand="Both years as ordinals in the case of the noun "
+        "(1245–1254 роки → тисяча двісті сорок п'ятий — тисяча двісті п'ятдесят четвертий роки).",
+        corpus_hits=3,
+        examples=(
+            "Тут 1245–1254 роки...",
+            "Вина врожаїв 1255–1264 років...",
+        ),
+    ),
+    NumberRule(
+        id="short_year",
+        description="Year cut to two digits behind an apostrophe ('51, '08-му).",
+        # Not after a letter (п'ять) and not a ratio ('50/50'). Whether the
+        # apostrophe opens a quote instead ('20') is decided from the context
+        # by the handler, which then reads the number as it was read before.
+        pattern=re.compile(
+            r"(?i)(?<![\w'’])['’](?P<num>\d{2})(?![\d/])(?:-(?P<suf>го|му|й|м|х)\b)?"
+        ),
+        expand="Ordinal without the apostrophe, in the case the context asks for "
+        "(у '26 році → у двадцять шостому році; з '27 по '29 рік → "
+        "з двадцять сьомого по двадцять дев'ятий рік; липня '53 → липня п'ятдесят третього).",
+        corpus_hits=85,
+        examples=(
+            "У '26 році вона отримала премію.",
+            "Бунти тривали з '27 по '29 рік",
+            "дійсна до липня '53.",
+            "висадилася у '08-му",
+        ),
+    ),
+    NumberRule(
+        id="century",
+        description="Century number before століття / столітті.",
+        pattern=re.compile(
+            r"(?i)(?<![\d.,-])(?P<num>\d{1,2})\s+(?P<word>столітті|століттям|століттю|століття)\b"
+        ),
+        expand="Neuter ordinal in the case of the noun "
+        "(у 17 столітті → у сімнадцятому столітті; до 24 століття → до двадцять четвертого століття).",
+        corpus_hits=8,
+        examples=(
+            "Виявляється, у 17 столітті під час злив",
+            "Марс нарешті доріс до 24 століття.",
+        ),
+    ),
+    NumberRule(
         id="year_with_roku",
         description="Year before рік/року/році/роком or 'р.', 'у 2077-му', decade '1980-х', "
         "and a bare 19xx/20xx after у/в that closes the phrase.",

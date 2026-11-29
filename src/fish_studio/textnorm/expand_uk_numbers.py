@@ -243,6 +243,81 @@ def _expand_year_with_roku(match: re.Match[str]) -> str:
     return f"{year_words(year, case=_YEAR_CASE_BY_WORD[word.casefold()])} {word}"
 
 
+def _expand_year_range(match: re.Match[str]) -> str:
+    counted = re.match(r"\s+років", match.string[match.end() :], flags=re.IGNORECASE)
+    case = "gen" if counted else "nom"
+    first, last = int(match.group("a")), int(match.group("num"))
+    return f"{year_words(first, case=case)} — {year_words(last, case=case)}"
+
+
+_CENTURY_CASE: dict[str, str] = {"столітті": "loc", "століттю": "loc", "століттям": "instr"}
+_ACCUSATIVE_PREPS = frozenset({"у", "в", "на", "за", "через"})
+_CLAUSE_BREAK = frozenset(".!?…:;—–(")
+
+
+def _expand_century(match: re.Match[str]) -> str:
+    word = match.group("word")
+    case = _CENTURY_CASE.get(word.casefold())
+    if case is None:
+        # «століття» is nominative, accusative or genitive. It opens a clause
+        # or follows a preposition of direction; anywhere else it is the
+        # genitive of «до 24 століття», «переклад "Бгагавад-гіти" 18 століття».
+        before = match.string[: match.start()].rstrip()
+        opens_clause = not before or before[-1] in _CLAUSE_BREAK
+        towards = _word_before(match).casefold() in _ACCUSATIVE_PREPS
+        case = "nom" if opens_clause or towards else "gen"
+    return f"{ordinal(int(match.group('num')), gender='neut', case=case)} {word}"
+
+
+_MONTH_BEFORE_RE = re.compile(
+    r"(?i)(?:січ|лют|берез|квіт|трав|черв|лип|серп|верес|жовт|листопад|груд)[^\W\d_]*,?\s*$"
+)
+_YEAR_WORD_AFTER_RE = re.compile(r"(?i)\s+(рік|року|році|роком)\b")
+_COUNTED_NOUN_AFTER_RE = re.compile(r"\s+[а-яіїєґ']{3,}")
+_SHORT_YEAR_CASE_BY_PREP: dict[str, str] = {
+    "у": "loc",
+    "в": "loc",
+    "з": "gen",
+    "із": "gen",
+    "зі": "gen",
+    "до": "gen",
+    "від": "gen",
+    "після": "gen",
+    "по": "nom",
+    "на": "nom",
+}
+
+
+def _expand_short_year(match: re.Match[str]) -> str:
+    """``'51`` as a year, or as the plain number it was when the apostrophe is a quote."""
+    year = int(match.group("num"))
+    before = match.string[: match.start()]
+    after = match.string[match.end() :]
+    after_month = _MONTH_BEFORE_RE.search(before) is not None
+    quoted = after[:1] in ("'", "’") and not after_month  # '20', '41-й'
+    suffix = match.group("suf")
+    if suffix:
+        words = _ordinal_from_suffix(year, suffix.casefold())
+        return match.group(0)[0] + words if quoted else words
+
+    year_word = _YEAR_WORD_AFTER_RE.match(after)
+    if year_word:
+        return ordinal(year, case=_YEAR_CASE_BY_WORD[year_word.group(1).casefold()])
+    previous = _word_before(match)
+    case = _SHORT_YEAR_CASE_BY_PREP.get(previous.casefold())
+    if case:
+        return ordinal(year, case=case)
+    if after_month:
+        return ordinal(year, case="gen")
+    if quoted or _COUNTED_NOUN_AFTER_RE.match(after):
+        return match.group(0)[0] + cardinal(year)
+    if previous.casefold() == "рік" or before.rstrip().endswith(":"):
+        return ordinal(year, case="nom")
+    # After a name the year belongs to it (Міс Оранж '37 → тридцять сьомого);
+    # after anything else it is named (написано '43 → сорок третій).
+    return ordinal(year, case="gen" if previous[:1].isupper() else "nom")
+
+
 def _expand_phone(match: re.Match[str]) -> str:
     return phone_words(match.group("num"))
 
@@ -387,8 +462,10 @@ _HYPHEN_ORDINAL_SUFFIX: dict[str, tuple[str, str]] = {
 
 
 def _expand_hyphen_ordinal(match: re.Match[str]) -> str:
-    n = int(match.group("num"))
-    suf = match.group("suf").casefold()
+    return _ordinal_from_suffix(int(match.group("num")), match.group("suf").casefold())
+
+
+def _ordinal_from_suffix(n: int, suf: str) -> str:
     # -ти is always cardinal genitive. -х is cardinal genitive for small counts
     # (2-х, 3-х); larger values read as ordinal genitive plural (15-х → …их),
     # except years which year_with_roku already consumed (1980-х).
@@ -431,6 +508,9 @@ def _expand_bare(match: re.Match[str]) -> str:
 _HANDLERS: dict[str, Callable[[re.Match[str]], str]] = {
     # Keys must match NumberRule.id in uk_dialog_number_rules.py.
     "date_day_month_year": _expand_date,
+    "year_range": _expand_year_range,
+    "short_year": _expand_short_year,
+    "century": _expand_century,
     "year_with_roku": _expand_year_with_roku,
     "time_hhmm": _expand_time,
     "time_hhmm_dot": _expand_time,

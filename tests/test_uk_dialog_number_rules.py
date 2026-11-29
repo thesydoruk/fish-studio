@@ -85,3 +85,9 @@ def test_year_rule_stays_out_of_counts() -> None:
     assert [rule.id for rule, _ in classify_number_spans("82000 років")] == ["bare_thousands_plus"]
     assert [rule.id for rule, _ in classify_number_spans("2000 років тому")] == ["duration_unit"]
     assert [rule.id for rule, _ in classify_number_spans("у 1950-х роках")] == ["year_with_roku"]
+
+
+def test_short_year_century_and_range() -> None:
+    assert classify_number_spans("У '26 році")[0][0].id == "short_year"
+    assert classify_number_spans("у 17 столітті")[0][0].id == "century"
+    assert classify_number_spans("Тут 1245–1254 роки...")[0][0].id == "year_range"

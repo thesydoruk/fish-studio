@@ -259,3 +259,46 @@ def test_date_with_a_year_of_any_century() -> None:
         expand_uk_numbers("27 вересня 2140 року")
         == "двадцять сьоме вересня дві тисячі сто сорокового року"
     )
+
+
+def test_year_range() -> None:
+    assert (
+        expand_uk_numbers("Тут 1245–1254 роки...")
+        == "Тут тисяча двісті сорок п'ятий — тисяча двісті п'ятдесят четвертий роки..."
+    )
+    assert expand_uk_numbers("Вина врожаїв 1255–1264 років...") == (
+        "Вина врожаїв тисяча двісті п'ятдесят п'ятого — тисяча двісті шістдесят четвертого років..."
+    )
+
+
+def test_century_takes_the_case_of_its_noun() -> None:
+    assert expand_uk_numbers("у 17 столітті") == "у сімнадцятому столітті"
+    assert expand_uk_numbers("доріс до 24 століття.") == "доріс до двадцять четвертого століття."
+    assert expand_uk_numbers("перетягнув їх у 24 століття.") == (
+        "перетягнув їх у двадцять четверте століття."
+    )
+    assert expand_uk_numbers('переклад "Бгагавад-гіти" 18 століття') == (
+        'переклад "Бгагавад-гіти" вісімнадцятого століття'
+    )
+    assert expand_uk_numbers("17 століття було жорстоким") == "сімнадцяте століття було жорстоким"
+
+
+def test_short_year_is_an_ordinal_without_the_apostrophe() -> None:
+    assert expand_uk_numbers("У '26 році вона") == "У двадцять шостому році вона"
+    assert expand_uk_numbers("тривали з '27 по '29 рік") == (
+        "тривали з двадцять сьомого по двадцять дев'ятий рік"
+    )
+    assert expand_uk_numbers("під час висадки у '08.") == "під час висадки у восьмому."
+    assert expand_uk_numbers("дійсна до липня '53.") == "дійсна до липня п'ятдесят третього."
+    assert expand_uk_numbers("\"6 ЛЮТ, '51: Трохи") == "\"шість ЛЮТ, п'ятдесят першого: Трохи"
+    assert expand_uk_numbers("Юна Міс Оранж '37.") == "Юна Міс Оранж тридцять сьомого."
+    assert expand_uk_numbers("було написано '43.") == "було написано сорок третій."
+    assert expand_uk_numbers("висадилася у '08-му.") == "висадилася у восьмому."
+    assert expand_uk_numbers("Зараз '51-й, і весна") == "Зараз п'ятдесят перший, і весна"
+
+
+def test_apostrophe_that_opens_a_quote_is_not_a_short_year() -> None:
+    assert expand_uk_numbers("На них написано '20'.") == "На них написано 'двадцять'."
+    assert expand_uk_numbers("завдовжки '19 кроків") == "завдовжки 'дев'ятнадцять кроків"
+    assert expand_uk_numbers("'50/50'") == "'п'ятдесят на п'ятдесят'"
+    assert expand_uk_numbers("називають '41-м' -- за") == "називають 'сорок першим' -- за"
