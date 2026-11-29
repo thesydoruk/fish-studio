@@ -687,37 +687,44 @@ def _expand_hash(match: re.Match[str]) -> str:
 
 
 # Written ordinal tails → (gender, case). Longer suffixes are preferred in the regex.
-_HYPHEN_ORDINAL_SUFFIX: dict[str, tuple[str, str]] = {
+# Written ordinal endings → (gender, case). A leading т / ш / г / м of the stem
+# is dropped first (5-ту, 1-шу, 2-гий, 7-мого).
+_ORDINAL_ENDING: dict[str, tuple[str, str]] = {
     "ого": ("masc", "gen"),
-    "ому": ("masc", "loc"),
-    "ими": ("masc", "instr"),  # approximate; plural rare in dialogue
-    "им": ("masc", "instr"),
-    "ої": ("fem", "gen"),
-    "ій": ("fem", "loc"),
     "го": ("masc", "gen"),
+    "ому": ("masc", "loc"),
     "му": ("masc", "loc"),
+    "им": ("masc", "instr"),
     "м": ("masc", "instr"),
+    "ий": ("masc", "nom"),
     "й": ("masc", "nom"),
+    "ої": ("fem", "gen"),
     "ї": ("fem", "gen"),
-    "ша": ("fem", "nom"),
-    "га": ("fem", "nom"),
-    "тя": ("fem", "nom"),
-    "та": ("fem", "nom"),
-    "ма": ("fem", "nom"),
-    "я": ("fem", "nom"),
+    "ій": ("fem", "loc"),
+    "ою": ("fem", "instr"),
     "а": ("fem", "nom"),
-    "і": ("masc", "nom_pl"),
-    "ше": ("neut", "nom"),
-    "ге": ("neut", "nom"),
-    "тє": ("neut", "nom"),
-    "те": ("neut", "nom"),
+    "я": ("fem", "nom"),
+    "у": ("fem", "acc"),
+    "ю": ("fem", "acc"),
     "е": ("neut", "nom"),
+    "є": ("neut", "nom"),
+    "і": ("masc", "nom_pl"),
+    "их": ("masc", "gen_pl"),
     "х": ("masc", "gen_pl"),
+    "ими": ("masc", "ins_pl"),
 }
+_STEM_CONSONANTS = "тшгм"
+_LOCATIVE_PREPS = frozenset({"на", "у", "в", "о", "об", "при", "по"})
 
 
 def _expand_hyphen_ordinal(match: re.Match[str]) -> str:
-    return _ordinal_from_suffix(int(match.group("num")), match.group("suf").casefold())
+    suffix = match.group("suf").casefold()
+    if suffix == "й" and _word_before(match).casefold() in _LOCATIVE_PREPS:
+        # «на 7-й стадії», «на 34-й сторінці»: the noun in -і shows a feminine locative.
+        noun = _NOUN_AFTER_RE.match(match.string, match.end())
+        if noun and noun.group(1).casefold().endswith(("і", "ї")):
+            return ordinal(int(match.group("num")), gender="fem", case="loc")
+    return _ordinal_from_suffix(int(match.group("num")), suffix)
 
 
 def _ordinal_from_suffix(n: int, suf: str) -> str:
@@ -726,9 +733,13 @@ def _ordinal_from_suffix(n: int, suf: str) -> str:
     # except years which year_with_roku already consumed (1980-х).
     if suf == "ти" or (suf == "х" and n <= 4):
         return cardinal_genitive(n)
-    if suf == "х":
-        return ordinal(n, gender="masc", case="gen_pl")
-    gender, case = _HYPHEN_ORDINAL_SUFFIX.get(suf, ("masc", "nom"))
+    if suf == "ми":
+        # Decades are ordinals (між 50-ми і 70-ми); otherwise it is «п'ятьма».
+        if n >= 20 and n % 10 == 0:
+            return ordinal(n, gender="masc", case="ins_pl")
+        return cardinal(n, case="ins")
+    ending = suf if suf in _ORDINAL_ENDING else suf.lstrip(_STEM_CONSONANTS)
+    gender, case = _ORDINAL_ENDING.get(ending, ("masc", "nom"))
     return ordinal(n, gender=gender, case=case)
 
 

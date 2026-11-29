@@ -309,6 +309,8 @@ def _inflect_ordinal_masc(nom: str, case: str) -> str:
             return stem + "ім"
         if case == "gen_pl":
             return stem + "іх"
+        if case == "ins_pl":
+            return stem + "іми"
     if nom.endswith("ий"):
         stem = nom[:-2]
         if case == "gen":
@@ -319,6 +321,8 @@ def _inflect_ordinal_masc(nom: str, case: str) -> str:
             return stem + "им"
         if case == "gen_pl":
             return stem + "их"
+        if case == "ins_pl":
+            return stem + "ими"
     return nom
 
 
@@ -340,6 +344,8 @@ def _inflect_ordinal_fem(nom: str, case: str) -> str:
             return stem + ("ьою" if soft else "ою")
         if case == "gen_pl":
             return stem + ("іх" if soft else "их")
+        if case == "ins_pl":
+            return stem + ("іми" if soft else "ими")
     return nom
 
 
@@ -360,6 +366,8 @@ def _inflect_ordinal_neut(nom: str, case: str) -> str:
             return stem + "ім"
         if case == "gen_pl":
             return stem + "іх"
+        if case == "ins_pl":
+            return stem + "іми"
     if nom.endswith("е"):
         stem = nom[:-1]
         if case == "gen":
@@ -370,6 +378,8 @@ def _inflect_ordinal_neut(nom: str, case: str) -> str:
             return stem + "им"
         if case == "gen_pl":
             return stem + "их"
+        if case == "ins_pl":
+            return stem + "ими"
     return nom
 
 

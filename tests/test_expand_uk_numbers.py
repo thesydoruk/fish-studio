@@ -427,10 +427,6 @@ def test_noun_after_the_number_shows_instrumental_and_locative() -> None:
     assert expand_uk_numbers("із 1 чоловіком") == "із одним чоловіком"
 
 
-def test_first_half_of_a_compound_is_left_alone() -> None:
-    assert expand_uk_numbers("гуля з 200-річним досвідом") == "гуля з двісті-річним досвідом"
-
-
 def test_noun_makes_the_number_an_ordinal() -> None:
     assert expand_uk_numbers("квартиру на 8 поверсі?") == "квартиру на восьмому поверсі?"
     assert expand_uk_numbers("десь о 8 годині") == "десь о восьмій годині"
@@ -506,3 +502,27 @@ def test_stanza_supplies_the_gender_when_text_is_prepared() -> None:
     assert (
         strip_stress_marks(prepared) == "Усього й треба - дві дівчини й одна чашка. А ще два роки."
     )
+
+
+def test_first_half_of_a_compound_is_left_alone() -> None:
+    assert expand_uk_numbers("гуля з 200-річним досвідом") == "гуля з двісті-річним досвідом"
+
+
+def test_more_ordinal_endings_after_a_number() -> None:
+    assert expand_uk_numbers("з другої по 5-ту") == "з другої по п'яту"
+    assert expand_uk_numbers("на 1-шу лінію") == "на першу лінію"
+    assert (
+        expand_uk_numbers('"69-ті" вийшли зі Сховища') == '"шістдесят дев\'яті" вийшли зі Сховища'
+    )
+    assert expand_uk_numbers("на дворі 2280-ті.") == "на дворі дві тисячі двісті вісімдесяті."
+    assert expand_uk_numbers("між 50-ми і 70-ми") == "між п'ятдесятими і сімдесятими"
+    assert expand_uk_numbers("з 5-ми людьми") == "з п'ятьма людьми"
+    assert expand_uk_numbers("7-мого дня") == "сьомого дня"
+    assert expand_uk_numbers("3-є місце") == "третє місце"
+
+
+def test_ending_j_is_a_feminine_locative_before_a_noun_in_i() -> None:
+    assert expand_uk_numbers("Бен уже на 7-й стадії") == "Бен уже на сьомій стадії"
+    assert expand_uk_numbers("на 34-й сторінці") == "на тридцять четвертій сторінці"
+    assert expand_uk_numbers("на 1-й поверх") == "на перший поверх"
+    assert expand_uk_numbers("15-й загін") == "п'ятнадцятий загін"
