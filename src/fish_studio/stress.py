@@ -360,6 +360,17 @@ def _one_accent(word: str, accents: list[int]) -> list[int]:
     return kept
 
 
+class _Lexicon(dict):
+    """The lexicon's whole words, plus the stems of names: «да́ймонд*» → Да́ймонда, Да́ймонду."""
+
+    stems: tuple[tuple[str, int], ...] = ()
+    """(stem, where its mark goes), the longest first."""
+
+
+# A stem covers its case forms and short derivatives, not every word that starts the same.
+_LONGEST_ENDING = 4
+
+
 @lru_cache(maxsize=8)
 def _load_lexicon(path: str) -> dict[str, str]:
     """Map casefolded unstressed form → stressed form (with combining acute)."""
@@ -367,7 +378,8 @@ def _load_lexicon(path: str) -> dict[str, str]:
     if not file_path.is_file():
         return {}
 
-    lexicon: dict[str, str] = {}
+    lexicon = _Lexicon()
+    stems: dict[str, int] = {}
     for line_no, raw in enumerate(file_path.read_text(encoding="utf-8").splitlines(), start=1):
         line = raw.strip()
         if not line or line.startswith("#"):
@@ -388,15 +400,27 @@ def _load_lexicon(path: str) -> dict[str, str]:
                 target,
             )
             continue
+        if target.endswith("*"):
+            stem = target[:-1]
+            stems[_casefold_key(stem)] = stem.index(COMBINING_ACUTE)
+            continue
         lexicon[_casefold_key(source)] = target
+    lexicon.stems = tuple(sorted(stems.items(), key=lambda item: -len(item[0])))
     return lexicon
 
 
 def _lexicon_form(word: str, lexicon: dict[str, str]) -> str | None:
     hit = lexicon.get(_casefold_key(word))
-    if hit is None:
+    if hit is not None:
+        return _match_case(word, hit)
+    if COMBINING_ACUTE in word or sum(ch in _UK_VOWELS for ch in word) < 2:
         return None
-    return _match_case(word, hit)
+    # A stem marks only a word nothing else has marked: a name in one of its cases.
+    key = _casefold_key(word)
+    for stem, position in getattr(lexicon, "stems", ()):
+        if key.startswith(stem) and len(key) - len(stem) <= _LONGEST_ENDING:
+            return word[:position] + COMBINING_ACUTE + word[position:]
+    return None
 
 
 def apply_lexicon(text: str, lexicon: dict[str, str]) -> str:

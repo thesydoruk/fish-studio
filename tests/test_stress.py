@@ -954,6 +954,30 @@ def test_defaults_file_has_one_mark_per_entry_and_no_repeats() -> None:
     assert len(seen) > 200
 
 
+def test_lexicon_stem_marks_a_name_in_its_cases(tmp_path: Path) -> None:
+    lex = tmp_path / "lexicon.txt"
+    lex.write_text("да́ймонд*\nда́нс*\nці́рі\n", encoding="utf-8")
+    lexicon = _load_lexicon(str(lex))
+
+    assert apply_lexicon("Даймонд, Даймонда, ДАЙМОНДУ", lexicon) == "Да́ймонд, Да́ймонда, ДА́ЙМОНДУ"
+    assert apply_lexicon("у Даймонд-сіті", lexicon) == "у Да́ймонд-сіті"
+    # One syllable has nowhere to put a mark; a long tail is another word.
+    assert apply_lexicon("Данс і Дансом", lexicon) == "Данс і Да́нсом"
+    assert apply_lexicon("даймондівський", lexicon) == "даймондівський"
+    # A word that already has its mark keeps it.
+    assert apply_lexicon("Даймо́нда", lexicon) == "Даймо́нда"
+    assert apply_lexicon("Цірі", lexicon) == "Ці́рі"
+
+
+def test_lexicon_file_marks_names_and_words_the_dictionary_lacks() -> None:
+    marked = stressify(
+        "Її звати Цірі. Кого шукає Ґеральт у Даймонд-сіті? Жахоморфи на Акілі.",
+        StressConfig(enabled=True, lexicon_path=str(_LEXICON), disambiguation="dictionary"),
+    )
+    for word in ("Її́", "Ці́рі", "Кого́", "Ґе́ральт", "Да́ймонд-", "Жахомо́рфи", "Акі́лі"):
+        assert word in marked, word
+
+
 def test_stressify_reads_the_defaults_table_from_the_config() -> None:
     config = StressConfig(
         enabled=True,
