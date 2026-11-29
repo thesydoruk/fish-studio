@@ -146,7 +146,9 @@ def _plural_index(n: int) -> int:
     return 2
 
 
-def _quantity_words(raw: str, *, gender: str = "masc") -> tuple[str, str | None, int]:
+def _quantity_words(
+    raw: str, *, gender: str = "masc", case: str = "nom"
+) -> tuple[str, str | None, int]:
     """Expand an integer/decimal token to words.
 
     Returns ``(words, kind, whole)`` where ``kind`` is ``None`` for integers,
@@ -167,7 +169,7 @@ def _quantity_words(raw: str, *, gender: str = "masc") -> tuple[str, str | None,
             kind = "decimal"
     else:
         whole = int(body)
-        words = cardinal(whole, gender=gender)
+        words = cardinal(whole, gender=gender, case=case)
     if negative:
         words = f"мінус {words}"
     return words, kind, whole
@@ -273,6 +275,124 @@ def _word_before(match: re.Match[str]) -> str:
     """The word right in front of the match, or '' when something else stands there."""
     word = _WORD_BEFORE_RE.search(match.string[: match.start()])
     return word.group(1) if word else ""
+
+
+# ── The case of a plain cardinal ─────────────────────────────────────────────
+#
+# The noun after a number is already written in its case; the numeral has to
+# follow. What decides is the word in front: «до п'яти років», «за тисячу
+# кришок», «з тридцятьма людьми». An adjective between the two is looked
+# through («із перших чотирнадцяти»), and so is an earlier number joined by a
+# conjunction («близько восьми чи дев'яти років»).
+_GENITIVE_AFTER = frozenset(
+    {
+        "до",
+        "від",
+        "без",
+        "для",
+        "після",
+        "близько",
+        "біля",
+        "коло",
+        "серед",
+        "проти",
+        "щодо",
+        "протягом",
+        "упродовж",
+        "впродовж",
+        "крім",
+        "окрім",
+        "замість",
+        "більше",
+        "менше",
+        "нижче",
+        "вище",
+        "старше",
+        "молодше",
+        "межах",
+        "віці",
+    }
+)
+_ACCUSATIVE_AFTER = frozenset({"за", "через", "про", "понад"})
+_ACCUSATIVE_OR_LOCATIVE_AFTER = frozenset({"у", "в", "на"})
+_WITH = frozenset({"з", "із", "зі"})
+_LOOKED_THROUGH = frozenset(
+    {
+        "десь",
+        "приблизно",
+        "майже",
+        "навіть",
+        "лише",
+        "тільки",
+        "ще",
+        "рівно",
+        "щонайменше",
+        "всі",
+        "усі",
+        "ці",
+        "ті",
+        "цих",
+        "тих",
+    }
+)
+_CONJUNCTIONS = frozenset({"чи", "або", "і", "й", "та"})
+_NUMBER_BEFORE_RE = re.compile(r"\d[\d.,]*\s*$")
+_WORDS_RE = re.compile(r"[^\W\d_]+")
+_INSTRUMENTAL_NOUN_ENDINGS = ("ами", "ями", "ьми")
+_INSTRUMENTAL_SINGULAR_ENDINGS = ("ою", "ею", "єю", "ом", "ем", "єм")
+_LOCATIVE_ENDINGS = ("ах", "ях")
+
+
+def _governing_word(text: str, start: int) -> str:
+    """The word that sets the case of the number at ``start``, or ''."""
+    position = start
+    for _ in range(5):
+        found = _WORD_BEFORE_RE.search(text[:position])
+        if found is None:
+            return ""
+        word = found.group(1).casefold()
+        if word in _CONJUNCTIONS:
+            earlier = _NUMBER_BEFORE_RE.search(text[: found.start()])
+            if earlier is None:
+                return word
+            position = earlier.start()
+        elif word in _LOOKED_THROUGH or (len(word) >= 5 and word.endswith(("их", "іх"))):
+            position = found.start()
+        else:
+            return word
+    return ""
+
+
+def _cardinal_case(match: re.Match[str], *, start: int | None = None) -> str:
+    text = match.string
+    tail = text[match.end("num") : match.end("num") + 48]
+    if tail.startswith(("-", "‑")):
+        return "nom"  # the first half of a compound: 200-річний, 2-, 3- і 4-значні
+    following = [found.casefold() for found in _WORDS_RE.findall(tail)[:2]]
+    # A noun in the instrumental plural leaves the numeral no choice, with or
+    # without a preposition: «дванадцятьма блакитними діамантами».
+    with_what = bool(following) and (
+        following[0].endswith(_INSTRUMENTAL_NOUN_ENDINGS)
+        or (
+            following[0].endswith(("ими", "іми"))
+            and following[-1].endswith(_INSTRUMENTAL_NOUN_ENDINGS)
+        )
+    )
+    if with_what:
+        return "ins"
+    word = _governing_word(text, match.start("num") if start is None else start)
+    if word in _WITH:
+        # «з» takes the genitive (з п'яти) unless one thing comes with it (з однією людиною).
+        with_one = bool(following) and following[0].endswith(_INSTRUMENTAL_SINGULAR_ENDINGS)
+        return "ins" if with_one and _plural_index(int(match.group("num"))) == 0 else "gen"
+    if word in _GENITIVE_AFTER:
+        return "gen"
+    if word in _ACCUSATIVE_AFTER:
+        return "acc"
+    if word in _ACCUSATIVE_OR_LOCATIVE_AFTER:
+        where = any(found.endswith(_LOCATIVE_ENDINGS) for found in following)
+        return "loc" if where else "acc"
+    return "nom"
 
 
 def _period_after_abbreviation(match: re.Match[str]) -> str:
@@ -393,8 +513,14 @@ _TIME_CASE_BY_PREP: dict[str, str] = {
     "від": "gen",
     "до": "gen",
     "після": "gen",
+    "близько": "gen",
+    "біля": "gen",
+    "щодо": "gen",
+    "раніше": "gen",
+    "пізніше": "gen",
     "о": "loc",
     "об": "loc",
+    "на": "acc",
 }
 
 
@@ -404,17 +530,43 @@ def _hour_case(match: re.Match[str]) -> str:
 
 def _expand_time(match: re.Match[str]) -> str:
     hour = int(match.group("hour"))
-    if hour == 0:
-        hour = 0
-    elif hour == 24:
-        hour = 24
-    else:
-        hour = hour % 24 or 24
-    # 0:00 → дванадцята / нульова — keep literal midnight as "нульова"
-    case = _hour_case(match)
-    hour_words = ordinal(12 if hour == 0 else hour, gender="fem", case=case)
+    if hour > 24:
+        hour %= 24
+    # 0:15 is «нульова п'ятнадцять», not «дванадцята».
+    hour_words = ordinal(hour, gender="fem", case=_hour_case(match))
     minutes = int(match.group("num"))
     return f"{hour_words} {clock_minutes(minutes)}"
+
+
+def _expand_military_hours(match: re.Match[str]) -> str:
+    def spoken(value: str) -> str:
+        hour = ordinal(int(value[:2]), gender="fem", case="gen")
+        return f"{hour} {clock_minutes(int(value[2:]))}"
+
+    return f"{spoken(match.group('first'))} до {spoken(match.group('num'))}"
+
+
+# The noun after the number shows that it is an ordinal, and in which form:
+# «на 8 поверсі», «15 числа», «о 8 годині». For «ранку» and «вечора» the hour
+# takes its case from the preposition, like a clock time.
+_ORDINAL_BEFORE_NOUN: dict[str, tuple[str, str | None]] = {
+    "поверсі": ("masc", "loc"),
+    "поверху": ("masc", "gen"),
+    "поверх": ("masc", "nom"),
+    "годині": ("fem", "loc"),
+    "числа": ("neut", "gen"),
+    "калібру": ("masc", "gen"),
+    "ранку": ("fem", None),
+    "вечора": ("fem", None),
+}
+
+
+def _expand_ordinal_before_noun(match: re.Match[str]) -> str:
+    word = match.group("word")
+    gender, case = _ORDINAL_BEFORE_NOUN[word.casefold()]
+    if case is None:
+        case = _hour_case(match)
+    return f"{ordinal(int(match.group('num')), gender=gender, case=case)} {word}"
 
 
 def _expand_radio_hour(match: re.Match[str]) -> str:
@@ -424,7 +576,10 @@ def _expand_radio_hour(match: re.Match[str]) -> str:
 
 def _expand_percent(match: re.Match[str]) -> str:
     span = match.group(0)
-    words, kind, whole = _quantity_words(match.group("num"))
+    # «менше 1 відсоток»: a unit left in the nominative keeps the number there too.
+    named = span.casefold().endswith(("відсоток", "відсотки"))
+    case = "nom" if named else _cardinal_case(match)
+    words, kind, whole = _quantity_words(match.group("num"), case=case)
     if "%" in span:
         return f"{words} {_generated_unit('відсоток', kind, whole)}"
     # Keep existing відсотк* word, reinflected after fractions.
@@ -437,7 +592,7 @@ def _expand_percent(match: re.Match[str]) -> str:
 def _expand_caps(match: re.Match[str]) -> str:
     n = int(match.group("num"))
     span = match.group(0)
-    return _replace_first_number(span, cardinal(n))
+    return _replace_first_number(span, cardinal(n, case=_cardinal_case(match)))
 
 
 def _expand_vault(match: re.Match[str]) -> str:
@@ -452,7 +607,10 @@ def _expand_with_unit(match: re.Match[str]) -> str:
     gender = _UNIT_GENDER.get(unit_key or "", "masc")
     # A measurement unit implies a real quantity, so a dot reads as a decimal
     # too (13.2 години), never as a version/caliber.
-    words, kind, whole = _quantity_words(match.group("num"), gender=gender)
+    case = _cardinal_case(match)
+    if case == "nom" and gender == "fem" and match.group("unit").casefold().endswith("у"):
+        case = "acc"  # the unit says it: «тридцять одну годину»
+    words, kind, whole = _quantity_words(match.group("num"), gender=gender, case=case)
     span = _replace_first_number(span, words)
     if kind is not None:
         span = _inflect_unit(span, kind=kind, whole=whole)
@@ -461,7 +619,7 @@ def _expand_with_unit(match: re.Match[str]) -> str:
 
 def _expand_temperature(match: re.Match[str]) -> str:
     span = match.group(0)
-    words, kind, whole = _quantity_words(match.group("num"))
+    words, kind, whole = _quantity_words(match.group("num"), case=_cardinal_case(match))
     # Prefer a spoken "градус…" form when only ° was present.
     if "°" in span and not re.search(r"градус", span, re.IGNORECASE):
         return f"{words} {_generated_unit('градус', kind, whole)}"
@@ -546,7 +704,8 @@ def _expand_en_ordinal(match: re.Match[str]) -> str:
 def _expand_numeric_range(match: re.Match[str]) -> str:
     a = int(match.group("a"))
     b = int(match.group("num"))
-    return f"{cardinal(a)} — {cardinal(b)}"
+    case = _cardinal_case(match, start=match.start())
+    return f"{cardinal(a, case=case)} — {cardinal(b, case=case)}"
 
 
 def _expand_decimal_or_version(match: re.Match[str]) -> str:
@@ -564,7 +723,7 @@ def _expand_year_bare(match: re.Match[str]) -> str:
 
 
 def _expand_bare(match: re.Match[str]) -> str:
-    return cardinal(int(match.group("num")))
+    return cardinal(int(match.group("num")), case=_cardinal_case(match))
 
 
 _HANDLERS: dict[str, Callable[[re.Match[str]], str]] = {
@@ -577,6 +736,8 @@ _HANDLERS: dict[str, Callable[[re.Match[str]], str]] = {
     "year_with_roku": _expand_year_with_roku,
     "time_hhmm": _expand_time,
     "time_hhmm_dot": _expand_time,
+    "military_hours": _expand_military_hours,
+    "ordinal_before_noun": _expand_ordinal_before_noun,
     "phone_hyphen": _expand_phone,
     "radio_hour": _expand_radio_hour,
     "percent": _expand_percent,

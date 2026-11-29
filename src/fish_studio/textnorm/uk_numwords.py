@@ -415,7 +415,10 @@ def _hundred_ord(hundreds: int, gender: str, case: str) -> str:
 
 def ordinal(n: int, *, gender: str = "masc", case: str = "nom") -> str:
     """Ordinal in ``gender`` (masc/fem/neut) and ``case`` (nom/gen/loc)."""
-    if n <= 0:
+    if n == 0:
+        zero = {"masc": "нульовий", "fem": "нульова", "neut": "нульове"}[gender]
+        return _inflect(zero, gender, case)
+    if n < 0:
         return cardinal(n)
     if n < 100:
         return _ordinal_under_hundred(n, gender, case)

@@ -97,3 +97,9 @@ def test_day_and_month_without_a_year_is_a_date() -> None:
     assert classify_number_spans("повернувся 14 травня")[0][0].id == "date_day_month"
     ids = [rule.id for rule, _ in classify_number_spans("з 23 жовтня 2077 року")]
     assert ids == ["date_day_month_year"]
+
+
+def test_hours_and_ordinals_before_a_noun() -> None:
+    assert classify_number_spans("з 0600 до 1800")[0][0].id == "military_hours"
+    assert classify_number_spans("на 8 поверсі")[0][0].id == "ordinal_before_noun"
+    assert classify_number_spans("8 поверхів")[0][0].id == "bare_int"

@@ -73,7 +73,7 @@ def test_temperature_decimals() -> None:
         "Ваша кава. сто сімдесят три з половиною градуси за Фаренгейтом."
     )
     assert expand_uk_numbers("температурою до 56 градусів") == (
-        "температурою до п'ятдесят шість градусів"
+        "температурою до п'ятдесяти шести градусів"
     )
     assert expand_uk_numbers("надворі -2 градуси") == "надворі мінус два градуси"
 
@@ -218,7 +218,7 @@ def test_year_of_any_century_takes_the_case_of_its_noun() -> None:
 
 
 def test_a_count_of_years_is_not_a_year() -> None:
-    assert expand_uk_numbers("близько 2000 років тому") == "близько дві тисячі років тому"
+    assert expand_uk_numbers("близько 2000 років тому") == "близько двох тисяч років тому"
     assert expand_uk_numbers("Минув 101 рік.") == "Минув сто один рік."
     assert expand_uk_numbers("21 рік тому") == "двадцять один рік тому"
 
@@ -309,7 +309,7 @@ def test_bare_year_closes_its_phrase() -> None:
         == 'у голозаписі "Менеджер міста дві тисячі сімдесят восьмий".'
     )
     # A word after the number means it counts something.
-    assert "тридцять сім симульованих" in expand_uk_numbers("у 1872 з 1937 симульованих боїв")
+    assert "тридцяти семи симульованих" in expand_uk_numbers("у 1872 з 1937 симульованих боїв")
 
 
 def test_full_date_says_when_unless_it_names_the_day() -> None:
@@ -391,3 +391,66 @@ def test_thousand_is_a_noun_of_its_own() -> None:
     assert cardinal(21000) == "двадцять одна тисяча"
     assert cardinal(72000, case="gen") == "сімдесяти двох тисяч"
     assert cardinal(2_500_000, case="gen") == "двох мільйонів п'ятисот тисяч"
+
+
+def test_cardinal_takes_the_case_of_its_preposition() -> None:
+    assert expand_uk_numbers("дітям до 5 років") == "дітям до п'яти років"
+    assert expand_uk_numbers("Як щодо 250 кришок?") == "Як щодо двохсот п'ятдесяти кришок?"
+    assert expand_uk_numbers("менш ніж за 1000 кришок") == "менш ніж за тисячу кришок"
+    assert expand_uk_numbers("після 200 років заморозки") == "після двохсот років заморозки"
+    assert expand_uk_numbers("менше 5 відсотків") == "менше п'яти відсотків"
+    assert expand_uk_numbers("протягом 6 місяців") == "протягом шести місяців"
+    assert expand_uk_numbers("знову підскочила до 2000.") == "знову підскочила до двох тисяч."
+    # No preposition, no change.
+    assert (
+        expand_uk_numbers("Мені потрібно 250 кришок.") == "Мені потрібно двісті п'ятдесят кришок."
+    )
+
+
+def test_case_reaches_the_number_through_what_stands_between() -> None:
+    assert expand_uk_numbers("близько 8 чи 9 років тому") == "близько восьми чи дев'яти років тому"
+    assert expand_uk_numbers("від 12 до 40 місяців") == "від дванадцяти до сорока місяців"
+    assert expand_uk_numbers("в межах десь 50 метрів") == "в межах десь п'ятдесяти метрів"
+    assert expand_uk_numbers("одним із перших 14 племен") == "одним із перших чотирнадцяти племен"
+    assert expand_uk_numbers("на всі 1000 відсотків") == "на всі тисячу відсотків"
+
+
+def test_noun_after_the_number_shows_instrumental_and_locative() -> None:
+    assert expand_uk_numbers("співбесіди з 30 людьми") == "співбесіди з тридцятьма людьми"
+    assert expand_uk_numbers("інкрустовано 12 блакитними діамантами") == (
+        "інкрустовано дванадцятьма блакитними діамантами"
+    )
+    assert expand_uk_numbers("в 9 випадках із 10") == "в дев'яти випадках із десяти"
+    assert expand_uk_numbers("з 4") == "з чотирьох"
+    assert expand_uk_numbers("із 1 чоловіком") == "із одним чоловіком"
+
+
+def test_first_half_of_a_compound_is_left_alone() -> None:
+    assert expand_uk_numbers("гуля з 200-річним досвідом") == "гуля з двісті-річним досвідом"
+
+
+def test_noun_makes_the_number_an_ordinal() -> None:
+    assert expand_uk_numbers("квартиру на 8 поверсі?") == "квартиру на восьмому поверсі?"
+    assert expand_uk_numbers("десь о 8 годині") == "десь о восьмій годині"
+    assert expand_uk_numbers("стволи 44 калібру") == "стволи сорок четвертого калібру"
+    assert expand_uk_numbers("8 поверхів") == "вісім поверхів"
+
+
+def test_hour_before_morning_and_evening_follows_the_preposition() -> None:
+    assert expand_uk_numbers("з 10 вечора до 6 ранку") == "з десятої вечора до шостої ранку"
+    assert expand_uk_numbers("завтра о 8 ранку") == "завтра о восьмій ранку"
+    assert expand_uk_numbers("Десь завжди вже 5 вечора") == "Десь завжди вже п'ята вечора"
+
+
+def test_clock_time_after_more_prepositions() -> None:
+    assert expand_uk_numbers("На 17:00 ще лишилося") == "На сімнадцяту нуль нуль ще лишилося"
+    assert expand_uk_numbers("іде близько 22:00") == "іде близько двадцять другої нуль нуль"
+    assert expand_uk_numbers("не раніше 21:00") == "не раніше двадцять першої нуль нуль"
+    assert expand_uk_numbers("0:15") == "нульова п'ятнадцять"
+    assert expand_uk_numbers("о 0:15") == "о нульовій п'ятнадцять"
+
+
+def test_four_digit_hours_in_a_range() -> None:
+    assert expand_uk_numbers("з 0600 до 1800 за місцевим часом") == (
+        "з шостої нуль нуль до вісімнадцятої нуль нуль за місцевим часом"
+    )

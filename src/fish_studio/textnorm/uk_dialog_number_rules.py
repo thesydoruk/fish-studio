@@ -215,6 +215,34 @@ _RULES: tuple[NumberRule, ...] = (
         ),
     ),
     NumberRule(
+        id="military_hours",
+        description="Hours written as four digits in a range: з 0600 до 1800.",
+        pattern=re.compile(
+            r"(?i)(?<=\bз\s)(?P<first>(?:[01]\d|2[0-3])[0-5]\d)\s+до\s+"
+            r"(?P<num>(?:[01]\d|2[0-3])[0-5]\d)(?!\d)"
+        ),
+        expand="Both as clock times in the genitive "
+        "(з 0600 до 1800 → з шостої нуль нуль до вісімнадцятої нуль нуль).",
+        corpus_hits=2,
+        examples=("за межами міста з 0600 до 1800 за місцевим часом",),
+    ),
+    NumberRule(
+        id="ordinal_before_noun",
+        description="A number that the noun after it makes an ordinal: floor, hour, day of the month.",
+        pattern=re.compile(
+            r"(?i)(?<![\d.,:/'’-])(?P<num>\d{1,2})\s+"
+            r"(?P<word>поверсі|поверху|поверх|годині|числа|калібру|ранку|вечора)(?![^\W\d_])"
+        ),
+        expand="Ordinal in the gender and case of the noun (на 8 поверсі → на восьмому поверсі; "
+        "о 8 годині → о восьмій годині); before ранку / вечора the hour takes its case from the "
+        "preposition (з 10 вечора до 6 ранку → з десятої вечора до шостої ранку).",
+        corpus_hits=8,
+        examples=(
+            "час тиші — з 10 вечора до 6 ранку.",
+            "ви не по квартиру на 8 поверсі?",
+        ),
+    ),
+    NumberRule(
         id="phone_hyphen",
         description="Hyphenated phone / catalogue numbers (005-02-55-211).",
         # 3+ groups, or 2+ groups that start with 0 so 10-15 stays a range.
