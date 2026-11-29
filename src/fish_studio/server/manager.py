@@ -36,6 +36,8 @@ class EngineManager:
         language: str,
         references: list[ReferenceClip],
         match_timing: bool = True,
+        source_text: str | None = None,
+        source_language: str | None = None,
     ) -> SynthesisResult:
         proxy = self.ensure_loaded()
         return proxy.synthesize(
@@ -43,6 +45,8 @@ class EngineManager:
             language=language,
             references=references,
             match_timing=match_timing,
+            source_text=source_text,
+            source_language=source_language,
         )
 
     def info(self) -> dict[str, Any]:

@@ -8,7 +8,8 @@ both files to ``diff_text_prep.py``. Every line goes through
 server makes for a synthesis request.
 
 Input is JSONL, one ``{"id": ..., "t": "<text sent to /v1/synthesize>"}`` per
-line; the corpus itself stays outside the repository. Output keeps the order:
+line, with an optional ``"src"`` (the line's original, sent as ``source_text``);
+the corpus itself stays outside the repository. Output keeps the order:
 ``{"id", "s": prepared text}``, plus ``"n"`` (the text after number expansion)
 when the line had digits and ``"err"`` when preparation raised.
 
@@ -165,7 +166,9 @@ class _Worker:
         try:
             if should_expand_numbers(self.language) and any(ch.isdigit() for ch in text):
                 out["n"] = expand_uk_numbers(text.strip())
-            out["s"] = prepare_synthesis_text(text, language=self.language, stress=self.stress)
+            out["s"] = prepare_synthesis_text(
+                text, language=self.language, stress=self.stress, source_text=row.get("src")
+            )
         except Exception as exc:  # noqa: BLE001 - a line that breaks preparation is a finding
             out["err"] = f"{type(exc).__name__}: {exc}"
         return out

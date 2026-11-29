@@ -118,8 +118,13 @@ class VllmFishProxy:
         language: str,
         references: list[ReferenceClip],
         match_timing: bool = True,
+        source_text: str | None = None,
+        source_language: str | None = None,
     ) -> SynthesisResult:
         """Synthesize ``text`` in the voice of ``references``: one take per chunk.
+
+        ``source_text`` is the line in the language it was translated from; it
+        only helps choose the stress of words that can be read two ways.
 
         The response carries what the server saw -- ``X-Synth-Warning`` for a
         silent or cut-off take, ``X-Voice-Similarity`` for the weakest chunk's
@@ -138,6 +143,8 @@ class VllmFishProxy:
             text,
             language=language,
             stress=self.settings.stress,
+            source_text=source_text,
+            source_language=source_language,
         )
         if not text:
             raise ValueError("text must not be empty")
@@ -223,6 +230,7 @@ class VllmFishProxy:
                     sample_rate=sample_rate,
                     extra={
                         "chunk_count": len(chunks),
+                        "source_text": source_text,
                         "quality": quality,
                         "warning": warning,
                         "voice_similarity": voice_similarity,
@@ -364,6 +372,11 @@ class VllmFishProxy:
                     "Optional reference transcript improves cloning quality. "
                     "Pass speaker_text (one value) or speaker_texts (one per clip). "
                     f"Up to {MAX_REFERENCES} speaker_wav files are concatenated in order."
+                ),
+                "source_text": (
+                    "Optional: the line in the language it was translated from "
+                    "(source_language, default en). It is not spoken; it settles the "
+                    "stress of words that can be read two ways (ро́боти / робо́ти)."
                 ),
                 "long_form": (
                     "Text longer than FISH_SPEECH_CHUNK_LENGTH is split on sentence "

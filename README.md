@@ -52,6 +52,8 @@ Default port: `8080` (`INFERENCE_PORT` in `.env`).
 | `speaker_text`                    | no       | —                    | Reference transcript (recommended) |
 | `language`                        | no       | `INFERENCE_LANGUAGE` | Language code                      |
 | `match_timing`                    | no       | `true`               | Fit the first ref slot: pauses, then rate-limited PSOLA tempo |
+| `source_text`                     | no       | —                    | The line in the language it was translated from. Not spoken: it settles the stress of words that read two ways (`ро́боти` / `робо́ти`), see `configs/stress_source_cues.txt` |
+| `source_language`                 | no       | `en`                 | Language of `source_text`; the cue table is written for English |
 
 Sampling (`temperature`, `top_p`, `repetition_penalty`) is fixed at vLLM startup
 in `configs/fish_speech_deploy.yaml`, not per request.

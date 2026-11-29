@@ -1,0 +1,21 @@
+# Which words of a line's original (English) text point to which reading of a word
+# that is stressed two ways. Used only when a synthesis request carries the original
+# (`source_text`); see src/fish_studio/stress_source.py.
+#
+# One reading per line: stressed word forms (U+0301 after the vowel), a colon, the cues,
+# and optionally `!` with the words this reading cannot follow.
+#   ро́бот{а,и}     endings in braces: ро́бота, ро́боти
+#   robot*         a cue with any ending: robot, robots, robotic
+#   other_hand     a phrase: its words in a row
+#   ! в на таку    not when one of these words stands right before the form
+# A cue is a whole word in any case. A word is re-marked only when the original holds
+# cues of exactly one of its readings; cues of both, or of none, leave the mark the
+# stress pass put. A reading without a line here is never chosen by this table.
+#
+# Every entry is measured on the corpus of game dialogue before it is added.
+
+# робот / робота
+ро́бот{а,і,и,ам,ами,ах} : robot* bot bots sentrybot* eyebot*
+# «в роботу», «таку роботу» is the accusative of «робота», never the dative of «робот».
+ро́боту : robot* bot bots ! в у на про за через таку цю ту мою твою свою нашу вашу їхню всю усю
+робо́т{а,у,і,и,ам,ами,ах} : work* job jobs task tasks busy labor labour

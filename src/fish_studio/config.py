@@ -186,6 +186,12 @@ class StressConfig:
     # The usual reading of a heteronym that nothing else has resolved (дякую,
     # усі, була). Same rules for the path; empty or missing leaves them unmarked.
     defaults_path: str = "configs/stress_defaults.txt"
+    # Which words of the line's original text point to which reading of a two-way
+    # word (ро́боти / робо́ти). Used only for a request that carries the original;
+    # see fish_studio.stress_source. Same rules for the path; empty disables.
+    source_cues_path: str = "configs/stress_source_cues.txt"
+    # The language that table is written for; an original in another decides nothing.
+    source_cues_language: str = "en"
     # Keep Stanza on CPU so dataset prep / the API do not steal the TTS GPU.
     prefer_cpu: bool = True
     # When a clip WAV is available, mark remaining OOV / skipped words from the
@@ -530,6 +536,10 @@ def load_config(path: str | Path | None = None) -> ProjectConfig:
         defaults = Path(stress.defaults_path)
         if not defaults.is_absolute():
             stress = replace(stress, defaults_path=str((anchor / defaults).resolve()))
+    if stress.source_cues_path.strip():
+        source_cues = Path(stress.source_cues_path)
+        if not source_cues.is_absolute():
+            stress = replace(stress, source_cues_path=str((anchor / source_cues).resolve()))
 
     return ProjectConfig(
         sources=_sources_from_env(),

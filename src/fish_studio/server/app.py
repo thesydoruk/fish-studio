@@ -39,6 +39,8 @@ class JsonSynthesisRequest(BaseModel):
     speaker_text: str | None = None
     speaker_texts: list[str] | None = Field(default=None, min_length=1, max_length=MAX_REFERENCES)
     match_timing: bool = True
+    source_text: str | None = Field(default=None, max_length=5000)
+    source_language: str | None = None
 
     @model_validator(mode="after")
     def _validate_reference_payload(self) -> JsonSynthesisRequest:
@@ -208,6 +210,8 @@ def create_app(settings: ServerSettings) -> FastAPI:
         speaker_text: Annotated[str | None, Form()] = None,
         speaker_texts: Annotated[list[str] | None, Form()] = None,
         match_timing: Annotated[str | None, Form()] = None,
+        source_text: Annotated[str | None, Form()] = None,
+        source_language: Annotated[str | None, Form()] = None,
     ) -> Response:
         lang = _default_language(settings, language)
         if not text.strip():
@@ -233,6 +237,8 @@ def create_app(settings: ServerSettings) -> FastAPI:
                 language=lang,
                 references=references,
                 match_timing=_parse_flag(match_timing),
+                source_text=source_text,
+                source_language=source_language,
             )
         except FileNotFoundError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
@@ -304,6 +310,8 @@ def create_app(settings: ServerSettings) -> FastAPI:
                 language=lang,
                 references=references,
                 match_timing=body.match_timing,
+                source_text=body.source_text,
+                source_language=body.source_language,
             )
         except FileNotFoundError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
