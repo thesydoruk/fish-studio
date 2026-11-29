@@ -263,16 +263,43 @@ _RULES: tuple[NumberRule, ...] = (
         ),
     ),
     NumberRule(
+        id="word_chain",
+        description="Numbers inside a spoken code of words: Зета-5-3-Кіло, гамма-7-1-епсилон.",
+        pattern=re.compile(r"(?<=[^\W\d_][-‑])(?P<num>\d{1,2}(?:[-‑]\d{1,2})+)(?=[-‑][^\W\d_])"),
+        expand="Each number as a cardinal, the hyphens kept: a code is not a range "
+        "(Зета-5-3-Кіло → Зета-п'ять-три-Кіло).",
+        corpus_hits=7,
+        examples=("Код авторизації Зета-5-3-Кіло",),
+    ),
+    NumberRule(
         id="phone_hyphen",
-        description="Hyphenated phone / catalogue numbers (005-02-55-211).",
+        description="Hyphenated phone / catalogue numbers (005-02-55-211) and codes dictated "
+        "digit by digit (0-0-1).",
         # 3+ groups, or 2+ groups that start with 0 so 10-15 stays a range.
-        pattern=re.compile(r"\b(?P<num>0\d{1,3}(?:[-–—‑]\d{2,4})+|\d{2,4}(?:[-–—‑]\d{2,4}){2,})\b"),
-        expand="Each digit spoken, a pause between groups (005-02 → нуль нуль п'ять, нуль два).",
-        corpus_hits=6,
+        pattern=re.compile(
+            r"\b(?P<num>0\d{1,3}(?:[-–—‑]\d{2,4})+|\d{2,4}(?:[-–—‑]\d{2,4}){2,}"
+            r"|(?<![-‑])\d(?:[-–—‑]\d){2,}(?![-‑\w]))\b"
+        ),
+        expand="Each digit spoken, a pause between groups (005-02 → нуль нуль п'ять, нуль два; "
+        "0-0-1 → нуль нуль один).",
+        corpus_hits=10,
         examples=(
             "Телефонуйте за номером 005-02-55-211",
             "005-02-55-211",
+            "Розпочати самознищення. Код 0-0-1.",
         ),
+    ),
+    NumberRule(
+        id="leading_zero",
+        description="A number written with a leading zero is a code: 005, 006.",
+        # Not a decimal, a time or a date; not «№03» (its own rule) and not «у 08-му» (a year).
+        pattern=re.compile(
+            r"(?<![\d,:/'’‑#№-])(?<!(?<!\.)\.)(?<![#№]\s)(?P<num>0\d{1,5})"
+            r"(?!\d|[.,:/‑-]\d|[-‑]?[^\W\d_])"
+        ),
+        expand="Digit by digit, so the zeros are heard (Агент 006 → Агент нуль нуль шість).",
+        corpus_hits=12,
+        examples=('Вона називалася "Агент 006"',),
     ),
     NumberRule(
         id="radio_hour",
@@ -517,6 +544,17 @@ _RULES: tuple[NumberRule, ...] = (
         examples=("результат для 2-, 3-, 4-, 6- і 12-гранного кубика",),
     ),
     NumberRule(
+        id="code_word_number",
+        description="Three or four digits named a code or a password: код доступу 9003.",
+        pattern=re.compile(
+            r"(?i)\b(?:код|парол|шифр|комбінаці|пін)[^\W\d_]*(?:\s+[^\W\d_]+){0,2}"
+            r"[\s:—–-]*[\"«“„']?(?P<num>\d{3,4})(?![\w-]|[.,:/]\d)"
+        ),
+        expand="Digit by digit (код доступу 9003 → код доступу дев'ять нуль нуль три).",
+        corpus_hits=2,
+        examples=("Введіть код доступу 9003.",),
+    ),
+    NumberRule(
         id="en_ordinal",
         description="English ordinal suffixes left in UK text: 1st, 2nd, 3rd, 15th.",
         pattern=re.compile(r"(?i)\b(?P<num>\d{1,4})(?P<suf>st|nd|rd|th)\b"),
@@ -567,7 +605,7 @@ _RULES: tuple[NumberRule, ...] = (
     NumberRule(
         id="bare_thousands_plus",
         description="Bare integers ≥1000 (prices without 'кришок', large counts, store #).",
-        pattern=re.compile(r"\b(?P<num>[1-9]\d{3,5})\b"),
+        pattern=re.compile(r"\b(?P<num>[1-9]\d{3,8})\b"),
         expand="Cardinal; if nearby currency words missing, still cardinal "
         "(not year unless year rule already matched).",
         corpus_hits=60,

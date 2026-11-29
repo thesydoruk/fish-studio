@@ -541,7 +541,8 @@ def phone_words(span: str) -> str:
         if digits:
             spoken.append(" ".join(cardinal(int(ch)) for ch in digits))
     # Comma, not a dash: the groups are pauses, nothing is spoken between them.
-    return ", ".join(spoken)
+    # Single digits (0-0-1) are one group read in a row.
+    return (" " if all(" " not in group for group in spoken) else ", ").join(spoken)
 
 
 def digit_words(digits: str) -> str:

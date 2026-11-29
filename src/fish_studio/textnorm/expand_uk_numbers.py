@@ -15,6 +15,7 @@ from fish_studio.textnorm.uk_numwords import (
     code_number,
     compound_prefix,
     decimal_words,
+    digit_words,
     half_words,
     letter_name,
     ordinal,
@@ -35,7 +36,38 @@ def should_expand_numbers(language: str | None) -> bool:
     ) in _UK_LANGS or language.strip().lower().startswith("uk")
 
 
-_THOUSANDS_SPACE_RE = re.compile(r"(?<=\d)\s+(?=\d{3}\b)")
+# «3 928 метрів»: one to three digits, then groups of three. «005 1944 298» is not an amount.
+_THOUSANDS_SPACE_RE = re.compile(r"(?<![\d.,])([1-9]\d{0,2})((?:\s\d{3})+)(?!\d)")
+_SPACED_AMOUNT_RE = re.compile(r"[1-9]\d{0,2}(?: \d{3})+")
+# Groups of digits dictated with spaces, and a string of five digits and more.
+_DIGIT_GROUPS_RE = re.compile(r"(?<![\w.,:/‑-])\d{1,4}(?: \d{1,4}){2,}(?![\w]|[.,:/‑-]\d)")
+_LONG_DIGITS_RE = re.compile(r"(?<![\w.,:/‑-])\d{5,20}(?![\w%]|[.,:/‑-]\d)")
+
+
+def _spell_out_digit_strings(text: str) -> str:
+    """Read codes digit by digit before the rules take them for amounts."""
+
+    def groups(found: re.Match[str]) -> str:
+        span = found.group(0)
+        parts = span.split(" ")
+        dictated = any(len(part) > 1 and part.startswith("0") for part in parts)
+        if not dictated or _SPACED_AMOUNT_RE.fullmatch(span):
+            return span
+        return ", ".join(digit_words(part) for part in parts)
+
+    def long(found: re.Match[str]) -> str:
+        digits = found.group(0)
+        # An amount is round or counts the noun after it; a code does neither.
+        amount = (
+            digits[0] != "0"
+            and len(digits) <= 9
+            and (digits.endswith("00") or _COUNTED_NOUN_AFTER_RE.match(found.string, found.end()))
+        )
+        return digits if amount else digit_words(digits)
+
+    return _LONG_DIGITS_RE.sub(long, _DIGIT_GROUPS_RE.sub(groups, text))
+
+
 # «20.000 напоїв»: three digits after the dot and a noun after them is a count.
 _THOUSANDS_DOT_RE = re.compile(r"(?<![\w.,])([1-9]\d{0,2})\.(\d{3})(?=\s+[а-яіїєґ])")
 # «4,8,16,32» lists numbers; a decimal has one comma.
@@ -90,8 +122,11 @@ def expand_uk_numbers(text: str, *, noun_genders: NounGenders | None = None) -> 
     if not text or not any(ch.isdigit() for ch in text):
         return text
 
+    text = _spell_out_digit_strings(text)
     # "3 928 метрів" → "3928 метрів" so distance/bare rules can match.
-    text = _THOUSANDS_SPACE_RE.sub("", text)
+    text = _THOUSANDS_SPACE_RE.sub(
+        lambda found: found.group(1) + "".join(found.group(2).split()), text
+    )
     text = _spell_out_signs(text)
 
     hits = classify_number_spans(text)
@@ -624,6 +659,19 @@ def _expand_code(match: re.Match[str]) -> str:
     return spoken
 
 
+def _expand_word_chain(match: re.Match[str]) -> str:
+    return "-".join(cardinal(int(group)) for group in re.split(r"[-‑]", match.group("num")))
+
+
+def _expand_leading_zero(match: re.Match[str]) -> str:
+    return digit_words(match.group("num"))
+
+
+def _expand_code_word(match: re.Match[str]) -> str:
+    head = match.group(0)[: match.start("num") - match.start()]
+    return head + digit_words(match.group("num"))
+
+
 # The hour is an ordinal, so the preposition in front of it sets the case:
 # "о 21:00" → о двадцять першій, "з 09.00 до 18.00" → з дев'ятої до вісімнадцятої.
 _TIME_CASE_BY_PREP: dict[str, str] = {
@@ -806,11 +854,13 @@ def _expand_countdown(match: re.Match[str]) -> str:
 
 
 def _expand_hash(match: re.Match[str]) -> str:
-    n = int(match.group("num"))
+    digits = match.group("num")
+    # «№03» keeps its zero: it is how the number is written on the form.
+    words = digit_words(digits) if digits.startswith("0") else cardinal(int(digits))
     # «номер #10»: the word is already there.
     if _word_before(match).casefold().startswith("номер"):
-        return cardinal(n)
-    return f"номер {cardinal(n)}"
+        return words
+    return f"номер {words}"
 
 
 # Written ordinal tails → (gender, case). Longer suffixes are preferred in the regex.
@@ -937,6 +987,9 @@ def _expand_bare(match: re.Match[str]) -> str:
 _HANDLERS: dict[str, Callable[[re.Match[str]], str]] = {
     # Keys must match NumberRule.id in uk_dialog_number_rules.py.
     "alnum_codename": _expand_code,
+    "word_chain": _expand_word_chain,
+    "leading_zero": _expand_leading_zero,
+    "code_word_number": _expand_code_word,
     "date_day_month_year": _expand_date,
     "date_day_month": _expand_day_month,
     "year_range": _expand_year_range,

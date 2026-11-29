@@ -698,3 +698,56 @@ def test_capital_after_a_house_number_is_a_letter() -> None:
     assert expand_uk_numbers("У розділі 2Б вказані") == "У розділі два бе вказані"
     # In a line set in capitals the ending of an ordinal is a capital too.
     assert expand_uk_numbers("НА 15-Й ДЕНЬ") == "НА п'ятнадцятий ДЕНЬ"
+
+
+def test_code_is_read_digit_by_digit() -> None:
+    assert expand_uk_numbers("Код: 485130.") == "Код: чотири вісім п'ять один три нуль."
+    assert expand_uk_numbers("34825 на зв'язку.") == "три чотири вісім два п'ять на зв'язку."
+    assert expand_uk_numbers("Введіть код доступу 9003.") == (
+        "Введіть код доступу дев'ять нуль нуль три."
+    )
+    assert expand_uk_numbers("Розпочати самознищення. Код 0-0-1.") == (
+        "Розпочати самознищення. Код нуль нуль один."
+    )
+    assert expand_uk_numbers("Її номер 005 1944 298.") == (
+        "Її номер нуль нуль п'ять, один дев'ять чотири чотири, два дев'ять вісім."
+    )
+    # Two digits after «код» are a number, as people say them.
+    assert expand_uk_numbers("за Кодом 31.") == "за Кодом тридцять один."
+
+
+def test_amount_is_not_a_code() -> None:
+    assert expand_uk_numbers("вартістю 4 000 000 реалів") == "вартістю чотири мільйони реалів"
+    assert expand_uk_numbers("маючи лише 400 000 на рахунку") == (
+        "маючи лише чотириста тисяч на рахунку"
+    )
+    assert expand_uk_numbers("заробив 14563 кришки") == (
+        "заробив чотирнадцять тисяч п'ятсот шістдесят три кришки"
+    )
+    assert expand_uk_numbers("12500. Або беріть, або йдіть.") == (
+        "дванадцять тисяч п'ятсот. Або беріть, або йдіть."
+    )
+    assert expand_uk_numbers("3 928 метрів") == "три тисячі дев'ятсот двадцять вісім метрів"
+
+
+def test_leading_zero_is_heard() -> None:
+    assert expand_uk_numbers('Вона називалася "Агент 006"') == (
+        'Вона називалася "Агент нуль нуль шість"'
+    )
+    assert expand_uk_numbers("Співбесіда Волт-Тек №03") == "Співбесіда Волт-Тек номер нуль три"
+    # A year, a time and a countdown are not codes.
+    assert expand_uk_numbers("у 08-му") == "у восьмому"
+    assert (
+        expand_uk_numbers("з 09.00 до 18.00") == "з дев'ятої нуль нуль до вісімнадцятої нуль нуль"
+    )
+
+
+def test_numbers_inside_a_spoken_code_are_not_a_range() -> None:
+    assert expand_uk_numbers("Код авторизації Зета-5-3-Кіло.") == (
+        "Код авторизації Зета-п'ять-три-Кіло."
+    )
+    assert expand_uk_numbers("Авторизація гамма-7-1-епсилон.") == (
+        "Авторизація гамма-сім-один-епсилон."
+    )
+    assert expand_uk_numbers("розіграти дабл-плей 4-6-3") == "розіграти дабл-плей чотири шість три"
+    assert expand_uk_numbers("10-15") == "десять — п'ятнадцять"

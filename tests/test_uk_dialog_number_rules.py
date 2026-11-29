@@ -123,3 +123,10 @@ def test_calibre_power_and_numbered_issue() -> None:
     assert classify_number_spans("під патрон .45 ACP")[0][0].id == "leading_dot"
     assert classify_number_spans("знайдено 3^20 пунктів")[0][0].id == "power"
     assert [rule.id for rule, _ in classify_number_spans("випуск №12...")] == ["hash_id"]
+
+
+def test_codes_have_their_own_rules() -> None:
+    assert classify_number_spans("Код авторизації Зета-5-3-Кіло")[0][0].id == "word_chain"
+    assert classify_number_spans("Код 0-0-1.")[0][0].id == "phone_hyphen"
+    assert classify_number_spans("Агент 006")[0][0].id == "leading_zero"
+    assert classify_number_spans("Введіть код доступу 9003.")[0][0].id == "code_word_number"
