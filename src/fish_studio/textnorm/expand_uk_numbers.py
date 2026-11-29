@@ -194,13 +194,50 @@ def _inflect_unit(span: str, *, kind: str, whole: int) -> str:
     return _UNIT_TOKEN_RE.sub(repl, span, count=1)
 
 
+# A date names a day or says when. It names one as a label on its own, after a
+# colon or a dash, and after the words below; anywhere else it answers «коли?»
+# and stands in the genitive: «з 23 жовтня», «23 жовтня вона була там».
+_DATE_NAMED_AFTER = frozenset(
+    {
+        "на",
+        "за",
+        "про",
+        "через",
+        "сьогодні",
+        "завтра",
+        "вчора",
+        "це",
+        "от",
+        "ось",
+        "настає",
+        "настане",
+        "настало",
+        "було",
+        "буде",
+    }
+)
+_WORD_BEFORE_COMMA_RE = re.compile(r"([^\W\d_]+),?\s*$")
+def _date_case(match: re.Match[str]) -> str:
+    before = match.string[: match.start()].rstrip()
+    after = match.string[match.end() :].lstrip()
+    if before and before[-1] in ":—–-":
+        return "nom"
+    word = _WORD_BEFORE_COMMA_RE.search(before)
+    if word and word.group(1).casefold() in _DATE_NAMED_AFTER:
+        return "nom"
+    opens = not before or before[-1] in '.!?…"«“('
+    closes = not after or after[0] in '.!?…"»”)'
+    return "nom" if opens and closes else "gen"
+
+
+def _day_words(day: int, case: str) -> str:
+    return ordinal(day, gender="neut", case=case) if 1 <= day <= 31 else cardinal(day)
+
+
 def _expand_date(match: re.Match[str]) -> str:
-    day = int(match.group("day"))
-    month = match.group("month")
-    year = int(match.group("num"))
-    day_words = ordinal(day, gender="neut", case="nom")
-    year_part = f"{year_words(year, case='gen')} року"
-    return f"{day_words} {month} {year_part}{_period_after_abbreviation(match)}"
+    day = _day_words(int(match.group("day")), _date_case(match))
+    year_part = f"{year_words(int(match.group('num')), case='gen')} року"
+    return f"{day} {match.group('month')} {year_part}{_period_after_abbreviation(match)}"
 
 
 _WORD_BEFORE_RE = re.compile(r"([^\W\d_]+)\s*$")

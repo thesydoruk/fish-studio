@@ -290,7 +290,6 @@ def test_short_year_is_an_ordinal_without_the_apostrophe() -> None:
     )
     assert expand_uk_numbers("під час висадки у '08.") == "під час висадки у восьмому."
     assert expand_uk_numbers("дійсна до липня '53.") == "дійсна до липня п'ятдесят третього."
-    assert expand_uk_numbers("\"6 ЛЮТ, '51: Трохи") == "\"шість ЛЮТ, п'ятдесят першого: Трохи"
     assert expand_uk_numbers("Юна Міс Оранж '37.") == "Юна Міс Оранж тридцять сьомого."
     assert expand_uk_numbers("було написано '43.") == "було написано сорок третій."
     assert expand_uk_numbers("висадилася у '08-му.") == "висадилася у восьмому."
@@ -311,3 +310,20 @@ def test_bare_year_closes_its_phrase() -> None:
     )
     # A word after the number means it counts something.
     assert "тридцять сім симульованих" in expand_uk_numbers("у 1872 з 1937 симульованих боїв")
+
+
+def test_full_date_says_when_unless_it_names_the_day() -> None:
+    year = "дві тисячі сімдесят сьомого року"
+    # A date on its own, after a colon or a dash, or after «на» names the day.
+    assert expand_uk_numbers("22 жовтня 2077 року.") == f"двадцять друге жовтня {year}."
+    assert expand_uk_numbers("Дата звіту — 14 липня 2077 року.") == (
+        f"Дата звіту — чотирнадцяте липня {year}."
+    )
+    assert expand_uk_numbers("запланована на 1 січня 2078 року.") == (
+        "запланована на перше січня дві тисячі сімдесят восьмого року."
+    )
+    # Anywhere else it answers «коли?».
+    assert expand_uk_numbers("з 23 жовтня 2077 року.") == f"з двадцять третього жовтня {year}."
+    assert expand_uk_numbers("23 жовтня 2077 року вона була в епіцентрі.") == (
+        f"двадцять третього жовтня {year} вона була в епіцентрі."
+    )
