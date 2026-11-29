@@ -829,6 +829,15 @@ def test_variants_file_has_one_mark_per_entry_and_no_repeats() -> None:
     assert len(seen) > 100
 
 
+def test_lexicon_fixes_yoho_and_vidbuvaietsia() -> None:
+    marked = stressify(
+        "Що відбувається з його домом?",
+        StressConfig(enabled=True, lexicon_path=str(_LEXICON), disambiguation="dictionary"),
+    )
+    assert "відбува́ється" in marked
+    assert "його́" in marked
+
+
 def test_stressify_reads_the_variants_table_from_the_config() -> None:
     config = StressConfig(
         enabled=True,

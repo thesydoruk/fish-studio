@@ -536,3 +536,8 @@
 # One reading in dialogue; the dictionary leaves the choice open
 ага́
 ма́ю
+
+# One reading, and the dictionary has the wrong vowel
+його́
+відбува́ється
+відбува́ються
