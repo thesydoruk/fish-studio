@@ -18,7 +18,7 @@ COPY pyproject.toml README.md ./
 # so Stanza does not pull CUDA.
 RUN --mount=type=cache,target=/root/.cache/pip \
     pip install --upgrade pip \
-    && pip install torch --index-url https://download.pytorch.org/whl/cpu \
+    && pip install torch torchaudio --index-url https://download.pytorch.org/whl/cpu \
     && pip install \
         "protobuf>=4.25.3,<6" \
         "fastapi>=0.110" \
@@ -31,6 +31,7 @@ RUN --mount=type=cache,target=/root/.cache/pip \
         "ukrainian-word-stress>=2.1" \
         "stanza>=1.8" \
         "praat-parselmouth>=0.4.3" \
+        "speechbrain>=1.0.2,<2" \
     && python -c "import stanza; stanza.download('uk', processors='tokenize,pos,mwt')" \
     && python -c "import parselmouth; from parselmouth.praat import call; print(parselmouth.__version__)"
 
@@ -40,6 +41,14 @@ COPY docker/server-entrypoint.sh docker/healthcheck-server.sh docker/
 
 RUN --mount=type=cache,target=/root/.cache/pip \
     pip install --no-deps .
+
+# The clone-similarity gate (server/voiceprint.py) scores every take against the
+# reference with this ECAPA model on CPU. Baked in, or every fresh container
+# downloads it on the first request and the gate is silently off until then.
+RUN python -c "from speechbrain.inference.speaker import EncoderClassifier; \
+    EncoderClassifier.from_hparams(source='speechbrain/spkrec-ecapa-voxceleb', \
+    savedir='/root/.cache/fish-studio/ecapa-voxceleb', run_opts={'device': 'cpu'})" \
+    && ls /root/.cache/fish-studio/ecapa-voxceleb
 
 RUN chmod +x docker/server-entrypoint.sh docker/healthcheck-server.sh
 
