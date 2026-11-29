@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import pytest
+
 from fish_studio.textnorm.expand_uk_numbers import expand_uk_numbers, should_expand_numbers
 from fish_studio.textnorm.uk_numwords import (
     cardinal,
@@ -480,3 +482,27 @@ def test_units_the_rules_know_need_no_tagger() -> None:
     )
     assert expand_uk_numbers("з'явиться через 1 годину.") == "з'явиться через одну годину."
     assert expand_uk_numbers("стежать 31 годину на добу") == "стежать тридцять одну годину на добу"
+
+
+def test_stanza_supplies_the_gender_when_text_is_prepared() -> None:
+    pytest.importorskip("ukrainian_word_stress")
+    stanza = pytest.importorskip("stanza")
+    try:
+        stanza.Pipeline(
+            "uk",
+            processors="tokenize,pos,mwt",
+            download_method=stanza.pipeline.core.DownloadMethod.REUSE_RESOURCES,
+        )
+    except Exception:
+        pytest.skip("Ukrainian Stanza models are not available")
+    from fish_studio.config import StressConfig
+    from fish_studio.stress import strip_stress_marks
+    from fish_studio.textnorm import prepare_synthesis_text
+
+    config = StressConfig(enabled=True, lexicon_path="", disambiguation="stanza")
+    prepared = prepare_synthesis_text(
+        "Усього й треба - 2 дівчини й 1 чашка. А ще 2 роки.", language="uk", stress=config
+    )
+    assert (
+        strip_stress_marks(prepared) == "Усього й треба - дві дівчини й одна чашка. А ще два роки."
+    )
