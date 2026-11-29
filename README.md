@@ -376,7 +376,8 @@ lexicon (`configs/stress_lexicon.txt`) → forced alignment of the clip WAV
 (`STRESS_ACOUSTIC_FALLBACK`) for words still unmarked, written only where the
 winning vowel beats the runner-up by `STRESS_ACOUSTIC_MARGIN`. A word the
 dictionary stresses two ways (ма́бу́ть) gets one mark, picked by
-`configs/stress_variants.txt`. Synthesis uses
+`configs/stress_variants.txt`; a heteronym nothing has resolved (дякую, усі)
+takes its usual reading from `configs/stress_defaults.txt`. Synthesis uses
 the same text pipeline without the acoustic step (no aligned audio on the
 request). Marked text sounds natural
 only after fine-tuning on marked transcripts, so keep `STRESS_*` settings

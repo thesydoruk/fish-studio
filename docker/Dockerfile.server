@@ -36,7 +36,7 @@ RUN --mount=type=cache,target=/root/.cache/pip \
     && python -c "import parselmouth; from parselmouth.praat import call; print(parselmouth.__version__)"
 
 COPY src ./src
-COPY configs/stress_lexicon.txt configs/stress_variants.txt configs/
+COPY configs/stress_lexicon.txt configs/stress_variants.txt configs/stress_defaults.txt configs/
 COPY docker/server-entrypoint.sh docker/healthcheck-server.sh docker/
 
 RUN --mount=type=cache,target=/root/.cache/pip \

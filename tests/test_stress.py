@@ -28,6 +28,7 @@ from fish_studio.stress import (
 
 _LEXICON = Path(__file__).resolve().parents[1] / "configs" / "stress_lexicon.txt"
 _VARIANTS = Path(__file__).resolve().parents[1] / "configs" / "stress_variants.txt"
+_DEFAULTS = Path(__file__).resolve().parents[1] / "configs" / "stress_defaults.txt"
 
 pytest.importorskip("ukrainian_word_stress")
 
@@ -757,6 +758,8 @@ def test_lexicon_file_has_no_shadowed_or_one_syllable_entries() -> None:
         assert key not in seen, f"line {number} repeats line {seen[key]}"
         seen[key] = number
         plain = strip_stress_marks(target or source)
+        if plain.endswith("*"):
+            continue  # a stem: the forms it covers are longer
         assert "-" in plain or sum(ch in vowels for ch in plain) > 1, f"line {number}: {plain}"
 
 
@@ -917,3 +920,46 @@ def test_stressify_reads_the_variants_table_from_the_config() -> None:
     )
     assert stressify("Мабуть, так.", config) == "Мабу́ть, так."
     assert StressConfig().variants_path == "configs/stress_variants.txt"
+
+
+def test_heteronym_takes_its_usual_reading_from_the_defaults_table() -> None:
+    defaults = _load_variants(str(_DEFAULTS))
+
+    # Without the table the dictionary's two readings leave the word bare.
+    assert not has_stress_marks(apply_stress_marks("дякую"))
+    assert apply_stress_marks("Дякую, усі тут.", defaults=defaults) == "Дя́кую, усі́ тут."
+    assert apply_stress_marks("Вона була там.", defaults=defaults) == "Вона́ була́ там."
+    # A beginning covers the forms of a word.
+    assert apply_stress_marks("правильне слово", defaults=defaults) == "пра́вильне сло́во"
+    # A word with one reading is not touched by the table.
+    assert apply_stress_marks("ліхтарик", defaults=defaults) == "ліхта́рик"
+
+
+def test_defaults_entry_must_be_a_reading_the_dictionary_lists(tmp_path: Path) -> None:
+    table = tmp_path / "defaults.txt"
+    table.write_text("дякую́\n", encoding="utf-8")
+
+    assert not has_stress_marks(apply_stress_marks("дякую", defaults=_load_variants(str(table))))
+
+
+def test_defaults_file_has_one_mark_per_entry_and_no_repeats() -> None:
+    seen: set[str] = set()
+    for raw in _DEFAULTS.read_text(encoding="utf-8").splitlines():
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        assert line.count(COMBINING_ACUTE) == 1, line
+        assert line not in seen, line
+        seen.add(line)
+    assert len(seen) > 200
+
+
+def test_stressify_reads_the_defaults_table_from_the_config() -> None:
+    config = StressConfig(
+        enabled=True,
+        lexicon_path="",
+        defaults_path=str(_DEFAULTS),
+        disambiguation="dictionary",
+    )
+    assert stressify("Дякую.", config) == "Дя́кую."
+    assert StressConfig().defaults_path == "configs/stress_defaults.txt"

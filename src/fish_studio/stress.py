@@ -332,6 +332,8 @@ def _load_variants(path: str) -> StressVariants:
 
 # Per call and per thread: the server marks several requests at once.
 _VARIANTS: ContextVar[StressVariants] = ContextVar("stress_variants", default=_NO_VARIANTS)
+# The usual reading of a heteronym, for when neither Stanza nor a rule has chosen one.
+_DEFAULTS: ContextVar[StressVariants] = ContextVar("stress_defaults", default=_NO_VARIANTS)
 
 
 def _one_accent(word: str, accents: list[int]) -> list[int]:
@@ -505,7 +507,10 @@ def _is_name(parse: dict, text: str, at: int) -> bool:
 def _stressifier(on_ambiguity: str, disambiguation: str, prefer_cpu: bool):
     try:
         from ukrainian_word_stress import StressSymbol, Stressifier
-        from ukrainian_word_stress.stressify_ import _accent_positions_from_values
+        from ukrainian_word_stress.stressify_ import (
+            _accent_positions_from_values,
+            _parse_dictionary_value,
+        )
     except ImportError as exc:  # pragma: no cover - depends on the install extras
         raise ImportError(
             "ukrainian-word-stress is required for stress marking. "
@@ -535,6 +540,17 @@ def _stressifier(on_ambiguity: str, disambiguation: str, prefer_cpu: bool):
                 accents = _one_accent(
                     word, _accent_positions_from_values(values, parse, self.on_ambiguity)
                 )
+                if not accents:
+                    # Skipped as ambiguous: «дякую», «усі», «була». The defaults table
+                    # names the reading dialogue nearly always means; it has to be one
+                    # of the readings in the row.
+                    offered = {
+                        accent
+                        for _, row_accents in _parse_dictionary_value(values[0])
+                        for accent in row_accents
+                    }
+                    wanted = _DEFAULTS.get().accents(word)
+                    accents = next(([accent] for accent in wanted if accent in offered), [])
             if accents:
                 at = start + lead
                 result.replace(at, at + len(word), self._apply_accent_positions(word, accents))
@@ -986,6 +1002,7 @@ def apply_stress_marks(
     disambiguation: str = "dictionary",
     lexicon: dict[str, str] | None = None,
     variants: StressVariants | None = None,
+    defaults: StressVariants | None = None,
     prefer_cpu: bool = True,
     force: bool = False,
 ) -> str:
@@ -996,7 +1013,9 @@ def apply_stress_marks(
     stay idempotent. ``lexicon`` is the unambiguous override file
     (``configs/stress_lexicon.txt``); ``variants`` picks the accent of a word the
     dictionary stresses two ways (``configs/stress_variants.txt``), which
-    otherwise keeps the first one. ``disambiguation`` defaults to dictionary
+    otherwise keeps the first one; ``defaults`` gives a heteronym its usual
+    reading when nothing else has chosen (``configs/stress_defaults.txt``),
+    which otherwise stays unmarked. ``disambiguation`` defaults to dictionary
     lookup rather than the library's ``auto``: ``auto`` silently switches to
     Stanza when that package happens to be installed, which would make training
     and synthesis mark the same sentence differently.
@@ -1012,9 +1031,11 @@ def apply_stress_marks(
         return _reaccent_context_homonyms(apply_lexicon(text, lexicon))
 
     chosen = _VARIANTS.set(variants or _NO_VARIANTS)
+    usual = _DEFAULTS.set(defaults or _NO_VARIANTS)
     try:
         marked = _stressifier(on_ambiguity, disambiguation, prefer_cpu)(text)
     finally:
+        _DEFAULTS.reset(usual)
         _VARIANTS.reset(chosen)
     return _reaccent_context_homonyms(apply_lexicon(marked, lexicon))
 
@@ -1042,6 +1063,8 @@ def stressify(
         lexicon = _load_lexicon(str(Path(lexicon_path).resolve()))
     variants_path = (config.variants_path or "").strip()
     variants = _load_variants(str(Path(variants_path).resolve())) if variants_path else None
+    defaults_path = (config.defaults_path or "").strip()
+    defaults = _load_variants(str(Path(defaults_path).resolve())) if defaults_path else None
 
     marked = apply_stress_marks(
         text,
@@ -1049,6 +1072,7 @@ def stressify(
         disambiguation=config.disambiguation,
         lexicon=lexicon,
         variants=variants,
+        defaults=defaults,
         prefer_cpu=config.prefer_cpu,
         force=force,
     )

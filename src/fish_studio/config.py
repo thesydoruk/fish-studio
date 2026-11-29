@@ -183,6 +183,9 @@ class StressConfig:
     # Which accent to keep where the dictionary allows two (ма́бу́ть). Same rules
     # for the path; empty or missing keeps the dictionary's first accent.
     variants_path: str = "configs/stress_variants.txt"
+    # The usual reading of a heteronym that nothing else has resolved (дякую,
+    # усі, була). Same rules for the path; empty or missing leaves them unmarked.
+    defaults_path: str = "configs/stress_defaults.txt"
     # Keep Stanza on CPU so dataset prep / the API do not steal the TTS GPU.
     prefer_cpu: bool = True
     # When a clip WAV is available, mark remaining OOV / skipped words from the
@@ -523,6 +526,10 @@ def load_config(path: str | Path | None = None) -> ProjectConfig:
         variants = Path(stress.variants_path)
         if not variants.is_absolute():
             stress = replace(stress, variants_path=str((anchor / variants).resolve()))
+    if stress.defaults_path.strip():
+        defaults = Path(stress.defaults_path)
+        if not defaults.is_absolute():
+            stress = replace(stress, defaults_path=str((anchor / defaults).resolve()))
 
     return ProjectConfig(
         sources=_sources_from_env(),
