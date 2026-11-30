@@ -972,6 +972,27 @@ _BEFORE_I_RUN = frozenset("я не просто знову взагалі тих
 _BEFORE_CREATE = frozenset("іди йди ти давай ну тож просто".split())
 # «Вдала́, що співчуваю» (pretended), but «вда́ла вилазка» (successful).
 _PRETENDED_WHAT = frozenset("що ніби наче мертву непритомну сплячу".split())
+# «Бі́гом» is the noun only after a word that governs it: «займатися бі́гом», «за бі́гом».
+_BEFORE_RUNNING = frozenset("за з із займатися займаюся займається захоплююся".split())
+# «по ві́нця», «через ві́нця», but «до вінця́» (to the altar).
+_TO_THE_BRIM = frozenset({"по", "через", "самі"})
+# «сморід гни́лі», but «гнилі́ яблука».
+_BEFORE_ROT = frozenset("сморід смороду запах запаху запахом шмат від повно".split())
+# «на свята́», «ці свята́» are the holidays; «до свя́та» the feast.
+_BEFORE_HOLIDAYS = frozenset("на ці ті усі всі різдвяні новорічні наші ваші".split())
+# «на по́верх», «цей по́верх», «поверх за поверхом», but «пове́рх броні».
+_BEFORE_FLOOR = frozenset(
+    "на цей той кожен наступний верхній нижній перший другий третій лише цілий весь".split()
+)
+# «до ві́дома», «без ві́дома», «з ві́дома».
+_BEFORE_KNOWLEDGE = frozenset({"до", "без", "з", "із"})
+# «до добра́», «без добра́», «цього добра́», but «до́бра новина».
+_BEFORE_GOOD = frozenset(
+    "до без заради для від з із цього такого всякого твого мого багато чимало трохи нічого "
+    "нема немає".split()
+)
+# «за сті́йкою», «за барною сті́йкою».
+_BEFORE_COUNTER = frozenset({"за", "барною"})
 # «Плати́ або йди», but «без пла́ти», «частину пла́ти», «гідної пла́ти».
 _BEFORE_PAY = frozenset(
     {"від", "без", "для", "до", "щодо", "замість", "частину", "розмір", "чекаєш", "чекаю", "усі"}
@@ -1103,6 +1124,93 @@ def _is_dictionary_noun(plain: str) -> bool:
     return trie is not None and any(
         "upos=NOUN" in tags for tags, _ in _dictionary_rows(trie, plain)
     )
+
+
+# Words after which a noun can only be in the genitive: prepositions that take no other case,
+# negation and quantity. The genitive plural is spelled otherwise, so a spelling shared by the
+# genitive singular and the plural is the genitive singular here: «без брехні́», «до вікна́»,
+# «немає війни́», «трохи руди́», «шматок де́рева».
+_GENITIVE_BEFORE = frozenset(
+    "без біля від од до для після проти крім окрім замість щодо серед посеред навколо довкола "
+    "коло поблизу всередині усередині позаду попереду обабіч навпроти "
+    "трохи багато мало чимало скільки стільки досить повно обмаль бракує бракувало вистачає "
+    "вистачало вистачить нема немає немало жодної жодного ані".split()
+)
+# «не буде війни́», «не було душі́».
+_GENITIVE_AFTER_NOT = frozenset("буде було стало має мав мала мали маю маєш".split())
+# Prepositions of the locative; «у/в/на» also take the accusative, so the locative is chosen
+# only for a spelling that cannot be an accusative: «у роду́», «в гаю́», «на краю́».
+_LOCATIVE_BEFORE = frozenset({"у", "в", "на", "при"})
+
+
+def _case_rows(plain: str):
+    trie = _stress_dictionary()
+    if trie is None or sum(ch in _UK_VOWELS for ch in plain) < 2:
+        return None
+    rows = _dictionary_rows(trie, plain)
+    # A noun in every reading but a finite verb form, which cannot follow these words anyway
+    # («війни» is also an imperative): «на яку», «до велику», «не має бути» are the pronoun, the
+    # adjective, the infinitive.
+    if not rows or any(
+        "upos=NOUN" not in tags and not ("upos=VERB" in tags and "VerbForm=Inf" not in tags)
+        for tags, _ in rows
+    ):
+        return None
+    # Two nouns of different genders share the spelling («шматки» of шматок and шматка): the case
+    # does not say which one it is.
+    if len({_gender(tags) for tags, _ in rows if "upos=NOUN" in tags}) > 1:
+        return None
+    offered = {_vowel_ordinal(plain, accent) for _, accents in rows for accent in accents}
+    return rows if len(offered) >= 2 else None
+
+
+# Forms the lexicon fixes against the dictionary («шляху́» in every case): the case rule, which
+# runs after the lexicon, must not undo them.
+_CASE_RULE_LEAVES = frozenset({"шляху"})
+
+
+@lru_cache(maxsize=4096)
+def _case_form(plain: str, case: str, exclusive: bool) -> str | None:
+    """The noun stressed as its singular ``case``, when the dictionary gives one vowel for it.
+
+    ``exclusive``: only when the spelling cannot also be a nominative or accusative.
+    """
+    rows = _case_rows(plain) if plain not in _CASE_RULE_LEAVES else None
+    if rows is None:
+        return None
+    found = {
+        _vowel_ordinal(plain, accent)
+        for tags, accents in rows
+        if "upos=NOUN" in tags and "Number=Sing" in tags and f"Case={case}" in tags
+        for accent in accents
+    }
+    if len(found) != 1:
+        return None
+    if exclusive and any("Case=Nom" in tags or "Case=Acc" in tags for tags, _ in rows):
+        return None
+    return _mark_vowel(plain, found.pop())
+
+
+def _case_of_place(plains: list[str], beside: list[bool], at: int) -> str | None:
+    """The case the words right before the noun require, when they leave only one."""
+    if at < 1 or not beside[at - 1]:
+        return None
+    before = plains[at - 1]
+    if before in _GENITIVE_BEFORE:
+        return "Gen"
+    if before in _GENITIVE_AFTER_NOT and at >= 2 and beside[at - 2] and plains[at - 2] == "не":
+        return "Gen"
+    if before in _LOCATIVE_BEFORE:
+        return "Loc"
+    # «у нашому роду́», «в Гнилому Гаю́»: a locative adjective between.
+    if (
+        at >= 2
+        and beside[at - 2]
+        and plains[at - 2] in _LOCATIVE_BEFORE
+        and before.endswith(("ому", "ім", "ій"))
+    ):
+        return "Loc"
+    return None
 
 
 def _counted_by_two_to_four(plains: list[str], beside: list[bool], at: int):
@@ -1306,6 +1414,43 @@ def _reaccent_context_homonyms(text: str) -> str:
                 and not (beside_next and nxt in ("жінка", "людина", "дівчина", "дівчинка"))
             )
             word = _match_case(word, "доросла́" if grew else "доро́сла")
+        elif plain == "бігом":
+            noun = beside_prev and prev in _BEFORE_RUNNING
+            word = _match_case(word, "бі́гом" if noun else "біго́м")
+        elif plain == "вінця" and beside_prev and prev in _TO_THE_BRIM:
+            word = _match_case(word, "ві́нця")
+        elif (
+            plain == "теплі"
+            and beside_prev
+            and prev in ("у", "в")
+            and (not beside_next or nxt in ("й", "і", "та"))
+        ):
+            # «у теплі́, у безпеці» is the noun; «у те́плі краї» the adjective.
+            word = _match_case(word, "теплі́")
+        elif plain == "горі" and beside_prev and prev.endswith("ому"):
+            word = _match_case(word, "го́рі")  # «у людському го́рі», but «на горі́»
+        elif plain == "гнилі" and beside_prev and prev in _BEFORE_ROT:
+            word = _match_case(word, "гни́лі")
+        elif plain == "свята" and beside_prev and prev in _BEFORE_HOLIDAYS:
+            word = _match_case(word, "свята́")
+        elif plain == "поверх" and (
+            (beside_prev and prev in _BEFORE_FLOOR) or (beside_next and nxt == "за")
+        ):
+            word = _match_case(word, "по́верх")
+        elif plain == "відома" and beside_prev and prev in _BEFORE_KNOWLEDGE:
+            word = _match_case(word, "ві́дома")
+        elif plain == "добра" and (
+            (beside_prev and prev in _BEFORE_GOOD)
+            or (
+                beside_next
+                and nxt in ("і", "й", "та")
+                and i + 2 < len(plains)
+                and plains[i + 2] == "зла"
+            )
+        ):
+            word = _match_case(word, "добра́")
+        elif plain == "стійкою" and beside_prev and prev in _BEFORE_COUNTER:
+            word = _match_case(word, "сті́йкою")
         elif plain == "вдала":
             # «Я вдала́, що співчуваю»: a comma may stand before «що».
             pretended = nxt in _PRETENDED_WHAT
@@ -1346,6 +1491,10 @@ def _reaccent_context_homonyms(text: str) -> str:
         elif plain == "страху":
             locative = beside_prev and (prev in _LOCATIVE_BEFORE_FEAR or prev.endswith("ому"))
             word = _match_case(word, "страху́" if locative else "стра́ху")
+        elif (case := _case_of_place(plains, beside, i)) and (
+            placed := _case_form(plain, case, case == "Loc")
+        ):
+            word = _match_case(word, placed)
         shifted = after_preposition
 
         out.append(text[last : match.start()])

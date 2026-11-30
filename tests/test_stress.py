@@ -1147,3 +1147,43 @@ def test_a_verb_form_is_told_from_a_noun_or_an_adjective_by_its_neighbours() -> 
     }
     for plain, marked in cases.items():
         assert _reaccent_context_homonyms(plain) == marked, plain
+
+
+def test_the_case_the_words_before_require_picks_the_reading() -> None:
+    cases = {
+        # Only the genitive follows these, and the genitive plural is spelled otherwise.
+        "Без брехні!": "Без брехні́!",
+        "Не буде війни.": "Не буде війни́.",
+        "Трохи руди.": "Трохи руди́.",
+        "Біля замку.": "Біля за́мку.",
+        # The locative, for a spelling that cannot be an accusative.
+        "У роду не було.": "У роду́ не було.",
+        "У нашому роду.": "У нашому роду́.",
+        "На краю.": "На краю́.",
+    }
+    for plain, marked in cases.items():
+        assert _reaccent_context_homonyms(plain) == marked, plain
+    # Left alone: an accusative is possible («на плечі»), the spelling is two nouns of different
+    # genders («шматки»), or the word is not a noun in every reading («до яку»).
+    for kept in ("На плечі.", "До шматки.", "Трохи велику."):
+        assert _reaccent_context_homonyms(kept) == kept, kept
+
+
+def test_single_words_the_review_found_read_the_other_way() -> None:
+    cases = {
+        "Бігом!": "Біго́м!",
+        "Займатися бігом.": "Займатися бі́гом.",
+        "Налий по вінця.": "Налий по ві́нця.",
+        "Тримай у теплі, у безпеці.": "Тримай у теплі́, у безпеці.",
+        "Тікати в теплі краї.": "Тікати в теплі краї.",
+        "На людському горі.": "На людському го́рі.",
+        "Сморід гнилі.": "Сморід гни́лі.",
+        "Лише на свята.": "Лише на свята́.",
+        "Поверх за поверхом.": "По́верх за поверхом.",
+        "Взято до відома.": "Взято до ві́дома.",
+        "Це не до добра.": "Це не до добра́.",
+        "Битва добра і зла.": "Битва добра́ і зла.",
+        "Стояла за барною стійкою.": "Стояла за барною сті́йкою.",
+    }
+    for plain, marked in cases.items():
+        assert _reaccent_context_homonyms(plain) == marked, plain

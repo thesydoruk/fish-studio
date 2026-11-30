@@ -146,3 +146,10 @@
 по́клади : deposits veins lode
 поклади́ : put place drop lay
 
+# Single words the review found read the other way
+о́крузі : district county precinct ward
+парі́ : bet bets wager
+па́рі : pair paired couple steam
+спали́ : burn torch incinerate
+спа́ли : slept sleeping sleep
+ку́пці : bunch
