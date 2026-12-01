@@ -32,8 +32,10 @@ dependencies = [
     "python-dotenv>=1.0",
     "httpx>=0.27",
     # Stress marks are applied to training transcripts and to synthesis input alike,
-    # so both the server and the dataset tooling need this.
-    "ukrainian-word-stress>=2.1",
+    # so both the server and the dataset tooling need this. Pinned to a tag: a new
+    # uk-stress version can mark differently, which means re-export and retrain.
+    # Archive URL rather than git+: the server image has no git.
+    "uk-stress @ https://github.com/thesydoruk/uk-stress/archive/refs/tags/v0.2.0.tar.gz",
     # Heteronym disambiguation (STRESS_DISAMBIGUATION=stanza). Must stay a
     # core dep: bare `pip install -e .` on deploy dropped the dataset extra
     # and every synthesize returned 500.

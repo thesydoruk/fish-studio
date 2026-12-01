@@ -374,18 +374,23 @@ reads wrong — including domain vocabulary absent from any audiobook corpus.
 Dataset export (`./run.sh dataset …` and `./run.sh train export`) marks
 transcripts as it writes them: apostrophe normalisation → dictionary/Stanza
 (heteronyms stay unmarked unless Stanza features pick a reading) → unambiguous
-lexicon (`configs/stress_lexicon.txt`) → forced alignment of the clip WAV
+lexicon → forced alignment of the clip WAV
 (`STRESS_ACOUSTIC_FALLBACK`) for words still unmarked, written only where the
 winning vowel beats the runner-up by `STRESS_ACOUSTIC_MARGIN`. A word the
 dictionary stresses two ways (ма́бу́ть) gets one mark, picked by
-`configs/stress_variants.txt`; a heteronym nothing has resolved (дякую, усі)
-takes its usual reading from `configs/stress_defaults.txt`. Synthesis uses
+a table of variants; a heteronym nothing has resolved (дякую, усі)
+takes its usual reading from a table of defaults. The marking, the rules and
+the general lexicon and tables are the [uk-stress](https://github.com/thesydoruk/uk-stress)
+package; `configs/stress_lexicon.txt` adds the names and game vocabulary, and
+`configs/stress_variants.txt` / `stress_defaults.txt` take project additions,
+each laid over the package's table. Synthesis uses
 the same text pipeline without the acoustic step (no aligned audio on the
 request). Marked text sounds natural
 only after fine-tuning on marked transcripts, so keep `STRESS_*` settings
 identical between training and serving.
 
-Changing stress settings (or the lexicon) means re-exporting — there is no
+uk-stress is pinned to a tag in `pyproject.toml`. Changing stress settings,
+the project files or the uk-stress version means re-exporting — there is no
 in-place backfill step:
 
 ```bash
@@ -441,7 +446,7 @@ Single Python package `fish_studio`:
 ```
 src/fish_studio/
   config.py, paths.py, cli.py, synthesis.py   # shared config and types
-  stress.py, stress_align.py                  # stress marking; CTC alignment and accent measures
+  stress.py, stress_align.py                  # uk-stress with project config; CTC alignment and accent measures
   dataset/          # YouTube/local → transcribe → segment → export
   training/         # LoRA pipeline (export, vq, protos, train, merge, infer)
   runtime/          # inference checkpoint paths, vLLM deploy helpers

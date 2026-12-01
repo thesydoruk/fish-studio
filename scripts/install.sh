@@ -157,7 +157,7 @@ verify_server_runtime() {
 from importlib import import_module
 from importlib.metadata import version
 
-for name in ("stanza", "ukrainian_word_stress", "parselmouth", "soundfile"):
+for name in ("stanza", "uk_stress", "ukrainian_word_stress", "parselmouth", "soundfile"):
     import_module(name)
 
 protobuf = version("protobuf")

@@ -177,14 +177,14 @@ class StressConfig:
     # skip leaves heteronyms unmarked rather than guessing; see fish_studio.stress
     on_ambiguity: str = "skip"
     disambiguation: str = "dictionary"
-    # Unambiguous overrides only. Relative to the .env directory unless absolute.
-    # Empty disables the file (dictionary / Stanza still run).
+    # The three files below are project additions laid over the tables uk-stress
+    # ships (fish_studio.stress); each wins on a word both list. Relative to the
+    # .env directory unless absolute; empty or missing = the built-in table only.
+    # Unambiguous overrides: names and game vocabulary.
     lexicon_path: str = "configs/stress_lexicon.txt"
-    # Which accent to keep where the dictionary allows two (ма́бу́ть). Same rules
-    # for the path; empty or missing keeps the dictionary's first accent.
+    # Which accent to keep where the dictionary allows two (ма́бу́ть).
     variants_path: str = "configs/stress_variants.txt"
-    # The usual reading of a heteronym that nothing else has resolved (дякую,
-    # усі, була). Same rules for the path; empty or missing leaves them unmarked.
+    # The usual reading of a heteronym that nothing else has resolved (дякую, усі, була).
     defaults_path: str = "configs/stress_defaults.txt"
     # Which words of the line's original text point to which reading of a two-way
     # word (ро́боти / робо́ти). Used only for a request that carries the original;
